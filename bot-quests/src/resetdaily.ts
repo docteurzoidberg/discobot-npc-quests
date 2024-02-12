@@ -24,9 +24,9 @@ const main = async () => {
     const result = await api.resetDailyQuests();
     logger.info(`Result:`);
     logger.info(result);
-  } catch (err) {
+  } catch (err) { // Remove the type annotation from the catch clause variable
     logger.error(`Error reseting daily quests: ${err}`);
-    logger.debug(err.stack);
+    logger.debug((err as Error).stack);
   }
 };
 
@@ -40,4 +40,4 @@ const main = async () => {
   }
 })();
 
-export {};
+export { };
