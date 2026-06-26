@@ -17,8 +17,30 @@ const addChannelQuestHandler = async (req: Request, res: Response): Promise<void
   const { channelId } = req.params;
   const { id, title, description, createdBy, dateCreated, players, give, image, icon } = req.body;
 
+  // Validate required fields up-front so a malformed body returns 400 instead of
+  // throwing deeper in the lib (which would surface as a 500 / unhandled error).
+  if (!id) {
+    res.status(400).send('Missing id');
+    return;
+  }
+  if (!title) {
+    res.status(400).send('Missing title');
+    return;
+  }
+  if (!description) {
+    res.status(400).send('Missing description');
+    return;
+  }
   if (createdBy === undefined || createdBy === null) {
     res.status(400).send('Missing createdBy');
+    return;
+  }
+  if (!Array.isArray(players) || !players.every((player: any) => player && player.id !== undefined && player.id !== null)) {
+    res.status(400).send('Invalid players');
+    return;
+  }
+  if (!icon) {
+    res.status(400).send('Missing icon');
     return;
   }
 

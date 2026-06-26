@@ -76,6 +76,32 @@ describe('Quests API', () => {
     expect(created.icon).toBe('http://example.com/icon.png');
   });
 
+  test('POST /quests/:channelId returns 400 (not a hang/crash) for a missing id', async () => {
+    await expect(
+      client.createQuest(channelId, {
+        title: 'No id',
+        description: 'x',
+        createdBy: 1,
+        dateCreated: new Date().toISOString(),
+        players: [{ id: 1 }],
+        icon: 'http://example.com/icon.png',
+      } as any)
+    ).rejects.toThrow('Failed to create quest: 400');
+  });
+
+  test('POST /quests/:channelId returns 400 for missing players', async () => {
+    await expect(
+      client.createQuest(channelId, {
+        id: 'no-players-id',
+        title: 'No players',
+        description: 'x',
+        createdBy: 1,
+        dateCreated: new Date().toISOString(),
+        icon: 'http://example.com/icon.png',
+      } as any)
+    ).rejects.toThrow('Failed to create quest: 400');
+  });
+
   test('GET /quests/:channelId lists quests', async () => {
     const list = await client.listQuests(channelId);
     expect(Array.isArray(list)).toBe(true);
