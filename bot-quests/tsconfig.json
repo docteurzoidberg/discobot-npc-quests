@@ -4,7 +4,7 @@
     "noImplicitAny": false,
     "lib": ["ESNext"],
     "outDir": "./dist",
-    "rootDir": "../",
+    "rootDir": "./src",
     "baseUrl": "./",
     "ignoreDeprecations": "6.0",
     "paths": {
