@@ -1,9 +1,18 @@
-node_modules
-dist
+# Build context = npc-quests/ (see www-api/Dockerfile.prod & bot-quests/Dockerfile.prod)
 **/node_modules
-**/dist
+
+# Exclude per-project build outputs (rebuilt inside the image).
+# NOTE: do not use a blanket **/dist — it would also drop the vendored, prebuilt
+# bot-quests/vendor/drz-ts-botapplication/dist that the bot image depends on.
+www-api/dist
+api-client/dist
+bot-quests/dist
+shared-types/dist
+
 *.log
 *.local
 *.env*
 **/test
 **/__tests__
+.git
+**/.git

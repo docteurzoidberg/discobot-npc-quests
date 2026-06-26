@@ -42,10 +42,13 @@ pnpm test           # 7 tests e2e — doivent rester verts
 ```
 
 ## Vérification Docker
-Après tout changement de dépendances ou changement structurel, vérifier le build depuis la racine `discobots/` :
+Le contexte de build est **`npc-quests/`** (parent de ce dossier), pas `discobots/`.
 ```bash
-docker build -f npc-quests/www-api/Dockerfile.prod -t npc-quests-api:test .
-pnpm build          # compile vers dist/
+# Depuis npc-quests/
+docker build -f www-api/Dockerfile.prod -t npc-quests-api:test .
+# ou, depuis www-api/ :  pnpm docker:build
+
+pnpm build          # compile vers dist/ (tsc -p tsconfig.build.json, exclut test/)
 ```
 
 ## Import des types partagés

@@ -1,30 +1,36 @@
-## Build with repository root context so linked local packages resolve.
-## Usage (from repo root):
-##   docker build -f npc-quests/bot-quests/Dockerfile.prod -t your-image:tag .
+## Build with the npc-quests/ directory as build context.
+## The external shared lib drz-ts-botapplication lives outside npc-quests/, so its
+## prebuilt output is vendored into bot-quests/vendor/ first (pnpm vendor:deps).
+## Usage from npc-quests/:
+##   pnpm --dir bot-quests vendor:deps   # or: (cd bot-quests && pnpm vendor:deps)
+##   docker build -f bot-quests/Dockerfile.prod -t npc-quests-bot:test .
+## Or simply, from bot-quests/:  pnpm docker:build
 
 FROM node:24-alpine AS builder
 ENV LANG=C.UTF-8 \
 	NODE_ENV=development \
+	CI=true \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /workspace
 
-# Copy workspace sources needed for linked deps & app
-COPY libs/drz-ts-botapplication ./libs/drz-ts-botapplication
-COPY npc-quests/shared-types ./npc-quests/shared-types
-COPY npc-quests/api-client ./npc-quests/api-client
-COPY npc-quests/bot-quests ./npc-quests/bot-quests
+# Mirror the monorepo layout so the link: paths in bot-quests/package.json resolve
+# exactly as they do locally:
+#   link:../../libs/drz-ts-botapplication -> /workspace/libs/drz-ts-botapplication
+#   link:../api-client                    -> /workspace/npc-quests/api-client
+COPY bot-quests/vendor/drz-ts-botapplication ./libs/drz-ts-botapplication
+COPY shared-types ./npc-quests/shared-types
+COPY api-client ./npc-quests/api-client
+COPY bot-quests ./npc-quests/bot-quests
 
-# Install & build dependency packages first (they rely only on their own dirs)
-WORKDIR /workspace/libs/drz-ts-botapplication
-RUN pnpm install --frozen-lockfile && pnpm build
-
+# Build the internal client package (api-client) from source
 WORKDIR /workspace/npc-quests/api-client
-RUN pnpm install --frozen-lockfile && pnpm build || true
-
-# Install & build bot (will pick up link: deps pointing outside via relative paths)
-WORKDIR /workspace/npc-quests/bot-quests
 RUN pnpm install --frozen-lockfile && pnpm build
+
+# Install & build the bot. Invoke tsc directly to skip the `prebuild` hook, which
+# would try to rebuild the vendored (source-less) lib and api-client.
+WORKDIR /workspace/npc-quests/bot-quests
+RUN pnpm install --frozen-lockfile && pnpm exec tsc -p tsconfig.json
 
 # Prune dev dependencies to shrink final image
 RUN pnpm prune --prod
@@ -61,7 +67,3 @@ RUN set -e; \
 	rm -rf /tmp/api-client /tmp/drz-ts-botapplication;
 
 CMD ["dumb-init", "node", "dist/index.js"]
-
-
-
-

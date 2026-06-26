@@ -30,9 +30,10 @@
   "scripts": {
     "start": "ts-node src/index.ts",
     "dev": "pnpm start",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start:prod": "node dist/www-api/src/index.js",
-    "docker:release": "docker build -f Dockerfile.prod -t registry.gitlab.com/drz-docker-images/discobots/npc-quests-api:latest .",
+    "docker:build": "cd .. && docker build -f www-api/Dockerfile.prod -t npc-quests-api:test .",
+    "docker:release": "cd .. && docker build -f www-api/Dockerfile.prod -t registry.gitlab.com/drz-docker-images/discobots/npc-quests-api:latest .",
     "test": "pnpm exec jest"
   },
   "packageManager": "pnpm@10.14.0+sha512.ad27a79641b49c3e481a16a805baa71817a04bbe06a38d17e60e2eaee83f6a146c6a688125f5792e48dd5ba30e7da52a5cda4c3992b9ccf333f9ce223af84748"

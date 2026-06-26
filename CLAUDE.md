@@ -87,13 +87,22 @@ Clé nécessaire pour l'API (`www-api/.env`) :
 - `ignoreDeprecations: "6.0"` présent partout — TypeScript 6, `baseUrl` déprécié mais fonctionnel
 
 ## Vérification Docker
+Le contexte de build est **`npc-quests/`** (et non `discobots/`). Le `.dockerignore` à la racine de `npc-quests/` s'applique.
+
 Après tout changement de dépendances (`package.json`, `pnpm-lock.yaml`) ou changement structurel (nouveau fichier source, modification de `tsconfig.json`, `Dockerfile`), vérifier que les images Docker buildent correctement :
 ```bash
-# Depuis la racine discobots/
-docker build -f npc-quests/www-api/Dockerfile.prod -t npc-quests-api:test .
-docker build -f npc-quests/bot-quests/Dockerfile.prod -t npc-quests-bot:test .
+# Depuis npc-quests/
+docker build -f www-api/Dockerfile.prod -t npc-quests-api:test .
+
+# bot-quests dépend de la lib externe drz-ts-botapplication (hors npc-quests/).
+# Docker ne peut pas COPY hors du contexte : on vendore d'abord son dist prébuildé.
+(cd bot-quests && pnpm vendor:deps)
+docker build -f bot-quests/Dockerfile.prod -t npc-quests-bot:test .
+# Raccourci équivalent : (cd bot-quests && pnpm docker:build)
 ```
 Les builds doivent passer sans erreur avant de commiter.
+
+> `bot-quests/vendor/` (dist vendoré de `drz-ts-botapplication`) est gitignoré et régénéré par `pnpm vendor:deps`.
 
 Les tests utilisent `supertest` + une instance Express en mémoire + données temporaires sur disque.
 Après migration Prisma : les tests utiliseront une DB SQLite in-memory (`:memory:`).

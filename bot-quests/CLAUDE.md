@@ -37,10 +37,18 @@ pnpm resetdaily     # reset les quêtes daily manuellement
 ```
 
 ## Vérification Docker
-Après tout changement de dépendances ou changement structurel, vérifier le build depuis la racine `discobots/` :
+Le contexte de build est **`npc-quests/`** (parent de ce dossier), pas `discobots/`.
+
+La lib `drz-ts-botapplication` vit hors de `npc-quests/` (partagée, repo git séparé) : Docker ne peut pas la `COPY` depuis un contexte `npc-quests/`. On vendore donc son **dist prébuildé** dans `bot-quests/vendor/` (gitignoré) via `pnpm vendor:deps`, puis le Dockerfile reproduit le layout monorepo en interne pour que les `link:` résolvent.
 ```bash
-docker build -f npc-quests/bot-quests/Dockerfile.prod -t npc-quests-bot:test .
+# Tout-en-un depuis bot-quests/ :
+pnpm docker:build          # = vendor:deps + docker build (contexte npc-quests/)
+
+# Ou manuellement, depuis npc-quests/ :
+(cd bot-quests && pnpm vendor:deps)
+docker build -f bot-quests/Dockerfile.prod -t npc-quests-bot:test .
 ```
+Le `prebuild` local (rebuild api-client + lib) reste utilisé par `pnpm build` en dev ; le build Docker le contourne (`tsc` direct) car la lib vendorée n'a pas ses sources.
 
 ## Variables d'environnement (`bot-quests/.env`)
 ```
