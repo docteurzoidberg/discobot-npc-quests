@@ -6,7 +6,6 @@ import { NpcQuestsApiClient } from '../src/index';
 describe('NpcQuestsApiClient URL building', () => {
   test('base url trim', async () => {
     const client = new NpcQuestsApiClient({ baseUrl: 'http://localhost:5000/' });
-    // @ts-expect-error accessing private for test
     expect(client['baseUrl']).toBe('http://localhost:5000');
   });
 });
