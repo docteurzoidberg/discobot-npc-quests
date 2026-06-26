@@ -17,6 +17,10 @@ services:
     ports:
       - "5000:5000"
     command: pnpm start:prod
+    volumes:
+      # Persist API data on the host (WORKDIR is /workspace/www-api, DATA_PATH=./data).
+      # Without this the JSON store lives only inside the container and is lost on recreate.
+      - ./www-api/data:/workspace/www-api/data
     restart: unless-stopped
 
   bot:
