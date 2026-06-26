@@ -1,14 +1,14 @@
 {
-  "extends": "@tsconfig/node18/tsconfig.json",
+  "extends": "@tsconfig/node24/tsconfig.json",
   "compilerOptions": {
     "noImplicitAny": false,
     "lib": ["ESNext"],
-  "outDir": "./dist",
-  "rootDir": "./src",
+    "outDir": "./dist",
+    "rootDir": "../",
     "baseUrl": "./",
-  "moduleResolution": "Node16",
+    "ignoreDeprecations": "6.0",
     "paths": {
-  "@shared/*": ["../shared-types/*"]
+      "@shared/*": ["../shared-types/*"]
     }
   },
   "include": ["src/**/*"],

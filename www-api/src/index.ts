@@ -2,7 +2,6 @@
 import dotenv from 'dotenv';
 import fs from 'fs';
 import express, { Express } from 'express';
-import bodyParser from 'body-parser';
 import cors from 'cors';
 import morgan from 'morgan';
 import signale from 'signale';
@@ -48,8 +47,8 @@ app.use(
   })
 );
 
-app.use(bodyParser.urlencoded({ extended: false }));
-app.use(bodyParser.json());
+app.use(express.urlencoded({ extended: false }));
+app.use(express.json());
 
 app.use((req, res, next) => {
   req.logger = logger as any;

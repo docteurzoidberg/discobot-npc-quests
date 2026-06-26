@@ -21,20 +21,21 @@
   "author": "DrZoid",
   "license": "DBAD",
   "dependencies": {
-    "drz-ts-botapplication": "link:../../libs/drz-ts-botapplication",
-    "npc-quests-api-client": "link:../api-client",
     "@discordjs/rest": "^1.6.0",
     "discord-api-types": "^0.37.37",
     "discord.js": "^14.14.1",
     "dotenv": "^16.0.3",
+    "drz-ts-botapplication": "link:../../libs/drz-ts-botapplication",
     "form-data": "^4.0.0",
     "node-fetch": "^2.6.9",
     "node-schedule": "^2.1.1",
+    "npc-quests-api-client": "link:../api-client",
     "openai": "^4.28.0",
     "signale": "^1.4.0",
     "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.13.2",
     "prettier": "^2.8.7",
     "typescript": "^6.0.3"

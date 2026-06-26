@@ -11,7 +11,9 @@ export interface QuestObject {
     createdBy?: number | null;
     startedBy?: number | null;
     completedBy?: number | null;
-    players: { id: number }[];
+    players: {
+        id: number;
+    }[];
     private?: boolean;
     daily?: boolean;
     repeat?: boolean;
