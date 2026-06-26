@@ -1,6 +1,7 @@
-## Unified dev Dockerfile (root build context) for www-api
-## Build from repo root:
-##   docker build -f npc-quests/www-api/Dockerfile.dev -t npc-quests-api:dev .
+## Dev Dockerfile — build context = npc-quests/ (same as Dockerfile.prod).
+## Used by docker-compose.dev.yml (service: api).
+## Build from npc-quests/:
+##   docker build -f www-api/Dockerfile.dev -t npc-quests-api:dev .
 
 FROM node:24-alpine
 
@@ -8,6 +9,7 @@ ENV NODE_ENV=development \
 	LANG=C.UTF-8 \
 	EDITOR=nano \
 	DATA_PATH=/data \
+	CI=true \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 RUN corepack enable && apk add --no-cache dumb-init bash
@@ -15,17 +17,17 @@ RUN corepack enable && apk add --no-cache dumb-init bash
 WORKDIR /workspace
 
 # Copy manifests first for better caching
-COPY npc-quests/www-api/package.json npc-quests/www-api/pnpm-lock.yaml ./npc-quests/www-api/
+COPY www-api/package.json www-api/pnpm-lock.yaml ./www-api/
 
-WORKDIR /workspace/npc-quests/www-api
+WORKDIR /workspace/www-api
 RUN pnpm install --frozen-lockfile
 
-# Copy sources (api + shared types)
+# Copy sources (api + shared types, kept as siblings for the @shared alias)
 WORKDIR /workspace
-COPY npc-quests/shared-types ./npc-quests/shared-types
-COPY npc-quests/www-api ./npc-quests/www-api
+COPY shared-types ./shared-types
+COPY www-api ./www-api
 
-WORKDIR /workspace/npc-quests/www-api
+WORKDIR /workspace/www-api
 EXPOSE 5000
 # Compile TypeScript to dist and run compiled output
 RUN pnpm build

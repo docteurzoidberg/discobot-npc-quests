@@ -1,44 +1,48 @@
-## Unified dev Dockerfile (root build context) for bot
-## Build from repo root:
-##   docker build -f npc-quests/bot-quests/Dockerfile.dev -t npc-quests-bot:dev .
+## Dev Dockerfile — build context = npc-quests/ (same as Dockerfile.prod).
+## Vendor the external lib first:  (cd bot-quests && pnpm vendor:deps)
+## Used by docker-compose.dev.yml (service: bot).
+## Build from npc-quests/:
+##   docker build -f bot-quests/Dockerfile.dev -t npc-quests-bot:dev .
 
-FROM node:24-alpine AS base
+FROM node:24-alpine
 
 ENV LANG=C.UTF-8 \
 	NODE_ENV=development \
 	EDITOR=nano \
+	CI=true \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 RUN corepack enable && apk add --no-cache dumb-init bash
 
 WORKDIR /workspace
 
-# Copy manifests first for better caching
-COPY libs/drz-ts-botapplication/package.json ./libs/drz-ts-botapplication/package.json
-COPY npc-quests/api-client/package.json ./npc-quests/api-client/package.json
-COPY npc-quests/bot-quests/package.json ./npc-quests/bot-quests/package.json
-COPY npc-quests/bot-quests/pnpm-lock.yaml ./npc-quests/bot-quests/pnpm-lock.yaml
+# Mirror the monorepo layout so the link: paths in bot-quests/package.json resolve:
+#   link:../../libs/drz-ts-botapplication -> /workspace/libs/drz-ts-botapplication (vendored dist)
+#   link:../api-client                    -> /workspace/npc-quests/api-client
+COPY bot-quests/vendor/drz-ts-botapplication ./libs/drz-ts-botapplication
+COPY shared-types ./npc-quests/shared-types
+COPY api-client ./npc-quests/api-client
+COPY bot-quests ./npc-quests/bot-quests
 
-# Pre-install bot deps (links may point to not-yet-copied dirs; that's OK)
-WORKDIR /workspace/npc-quests/bot-quests
-RUN pnpm install --frozen-lockfile || true
-
-# Copy sources for linked/local packages & bot
-WORKDIR /workspace
-COPY libs/drz-ts-botapplication ./libs/drz-ts-botapplication
-COPY npc-quests/api-client ./npc-quests/api-client
-COPY npc-quests/shared-types ./npc-quests/shared-types
-COPY npc-quests/bot-quests ./npc-quests/bot-quests
-
-# Build dependency packages
-WORKDIR /workspace/libs/drz-ts-botapplication
+# Build the internal client package (api-client) from source
+WORKDIR /workspace/npc-quests/api-client
 RUN pnpm install --frozen-lockfile && pnpm build
 
-WORKDIR /workspace/npc-quests/api-client
-RUN pnpm install --frozen-lockfile && pnpm run build || true
-
-# Build bot once (dev script will rebuild again at runtime)
+# Install bot deps and build once. The external lib is consumed as the vendored
+# prebuilt dist (the `prebuild` hook only rebuilds api-client, not the lib).
+# `pnpm dev` (compose command) rebuilds api-client + bot again at runtime.
 WORKDIR /workspace/npc-quests/bot-quests
-RUN pnpm install --frozen-lockfile && pnpm build || true
+RUN pnpm install --frozen-lockfile && pnpm build
+
+# pnpm symlinks the external lib to /workspace/libs (outside the bot's
+# node_modules), so Node resolves ITS runtime deps (dotenv, discord.js, signale)
+# from there and fails. Replace the symlink with a real directory inside the bot's
+# node_modules so those deps resolve from the bot's own node_modules.
+# (api-client stays symlinked so its `pnpm dev` rebuilds still propagate.)
+RUN set -e; \
+	if [ -L node_modules/drz-ts-botapplication ]; then rm -f node_modules/drz-ts-botapplication; fi; \
+	mkdir -p node_modules/drz-ts-botapplication; \
+	cp /workspace/libs/drz-ts-botapplication/package.json node_modules/drz-ts-botapplication/package.json; \
+	cp -r /workspace/libs/drz-ts-botapplication/dist node_modules/drz-ts-botapplication/dist;
 
 CMD ["dumb-init", "pnpm", "start"]

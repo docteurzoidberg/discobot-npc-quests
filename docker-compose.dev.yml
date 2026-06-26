@@ -8,8 +8,8 @@ services:
     image: npc-quests-api:dev
     container_name: npc-quests-api
     build:
-      context: ..
-      dockerfile: npc-quests/www-api/Dockerfile.dev
+      context: .
+      dockerfile: www-api/Dockerfile.dev
     env_file:
       - ./www-api/.env
     networks:
@@ -25,10 +25,16 @@ services:
     container_name: npc-quests-bot
     tty: true
     build:
-      context: ..
-      dockerfile: npc-quests/bot-quests/Dockerfile.dev
+      # bot-quests/vendor/drz-ts-botapplication must be populated first:
+      #   (cd bot-quests && pnpm vendor:deps)
+      context: .
+      dockerfile: bot-quests/Dockerfile.dev
     env_file:
       - ./bot-quests/.env.dev
+    environment:
+      # Override .env.dev: inside the compose network the API is reached via the
+      # service name, not localhost (which would point at the bot container).
+      - API_URL=http://api:5000
     networks:
       - npc-quests
     command: pnpm dev
