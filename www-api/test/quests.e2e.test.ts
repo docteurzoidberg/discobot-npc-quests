@@ -82,6 +82,27 @@ describe('Quests API', () => {
     expect(list.length).toBeGreaterThan(0);
   });
 
+  test('GET /quests/:channelId/:questId returns a single quest by id', async () => {
+    const created = await client.createQuest(channelId, {
+      id: 'fetch-me-id',
+      title: 'Fetch Me',
+      description: 'By id',
+      createdBy: 222,
+      dateCreated: new Date().toISOString(),
+      players: [{ id: 222 }],
+      icon: 'http://example.com/icon.png',
+    } as any);
+
+    const fetched = await client.getQuest(channelId, created.id);
+    expect(fetched.id).toBe(created.id);
+    expect(fetched.title).toBe('Fetch Me');
+    expect(fetched.createdBy).toBe(222);
+  });
+
+  test('GET /quests/:channelId/:questId throws when the quest does not exist', async () => {
+    await expect(client.getQuest(channelId, 'ZZNOPE')).rejects.toThrow('Quest not found');
+  });
+
   test('Lifecycle: start, complete, uncomplete, delete, undelete', async () => {
     const created = await client.createQuest(channelId, {
       id: 'lifecycle-quest-id',
