@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { RequestWithLogger } from '../types/express';
 
 // Middleware to return 403 for crowdsec actions when scanning the service
 export const noIndexHandler = (req: Request, res: Response): void => {
@@ -15,7 +16,7 @@ export const notFoundHandler = (req: Request, res: Response): void => {
 // and surface their message. Anything else is treated as an unexpected 500.
 export const errorHandler = (
   err: Error & { statusCode?: number },
-  req: Request & { logger?: any },
+  req: RequestWithLogger,
   res: Response,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   next: NextFunction

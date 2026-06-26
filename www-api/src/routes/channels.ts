@@ -1,11 +1,10 @@
-import express, { Request, Response } from 'express';
+import express, { Response } from 'express';
 import { getChannelsIds, getChannelQuests } from '../lib/quests';
+import { RequestWithLogger } from '../types/express';
 
 const router = express.Router();
 
-interface LoggerRequest extends Request {
-  logger?: any;
-}
+type LoggerRequest = RequestWithLogger;
 
 const getChannelsWithQuests = async (req: LoggerRequest, res: Response): Promise<void> => {
   const { logger } = req;

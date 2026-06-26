@@ -509,18 +509,7 @@ async function resetChannelDailyQuests(channelId: string): Promise<QuestObject[]
   return _normalizeQuestList(resetedQuests);
 }
 
-export default {
-  _checkQuest,
-  _checkTag,
-  _checkChannelDatabase,
-  _checkChannelId,
-  _checkQuestId,
-  _checkUserId,
-};
-
-export { getChannelQuestById, addChannelQuest, getChannelQuests, startChannelQuest, stopChannelQuest, completeChannelQuest, deleteChannelQuest, undeleteChannelQuest, getChannelsIds };
-
-module.exports = {
+export {
   getChannelsIds,
   getChannelQuestById,
   getChannelQuests,
@@ -531,7 +520,6 @@ module.exports = {
   startChannelQuest,
   stopChannelQuest,
   completeChannelQuest,
-  uncompleteChannelQuest,
   deleteChannelQuest,
   undeleteChannelQuest,
   addTagToChannelQuest,

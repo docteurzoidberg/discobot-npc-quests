@@ -1,11 +1,10 @@
-import express, { Request, Response } from 'express';
+import express, { Response } from 'express';
 import { getUserIds, getUsers, getUserSettings, setUserSettings, getUserSetting, setUserSetting, deleteUserSetting } from '../lib/users';
+import { RequestWithLogger } from '../types/express';
 
 const router = express.Router();
 
-interface LoggerRequest extends Request {
-  logger?: any;
-}
+type LoggerRequest = RequestWithLogger;
 
 interface UserSettings { [key: string]: unknown }
 

@@ -75,7 +75,7 @@ export { app };
 declare global {
   namespace Express {
     interface Request {
-      logger?: any;
+      logger?: import('./types/express').Logger;
     }
   }
 }
