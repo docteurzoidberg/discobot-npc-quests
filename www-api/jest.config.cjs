@@ -2,8 +2,12 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/test/**/*.test.ts'],
   transform: {
-    '^.+\\.tsx?$': 'ts-jest',
+    '^.+\\.tsx?$': ['ts-jest', {
+      tsconfig: 'tsconfig.json',
+    }],
+  },
+  moduleNameMapper: {
+    '^@shared/(.*)$': '<rootDir>/../shared-types/$1',
   },
   verbose: false,
-  // Using pnpm: ensure node_modules resolution is standard; no extra setup needed.
 };

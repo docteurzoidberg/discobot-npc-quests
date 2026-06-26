@@ -9,10 +9,11 @@
     "rootDir": "../",
     "ignoreDeprecations": "6.0",
     "baseUrl": "./",
+    "types": ["jest", "node"],
     "paths": {
       "@shared/*": ["../shared-types/*"]
     }
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "test/**/*"],
   "exclude": ["node_modules", "dist"]
 }
