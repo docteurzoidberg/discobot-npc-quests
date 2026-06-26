@@ -39,6 +39,12 @@ www-api/
 pnpm install
 pnpm start          # dev (ts-node)
 pnpm test           # 7 tests e2e — doivent rester verts
+```
+
+## Vérification Docker
+Après tout changement de dépendances ou changement structurel, vérifier le build depuis la racine `discobots/` :
+```bash
+docker build -f npc-quests/www-api/Dockerfile.prod -t npc-quests-api:test .
 pnpm build          # compile vers dist/
 ```
 

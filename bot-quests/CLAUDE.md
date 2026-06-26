@@ -36,6 +36,12 @@ pnpm register       # enregistre les slash commands sur Discord
 pnpm resetdaily     # reset les quêtes daily manuellement
 ```
 
+## Vérification Docker
+Après tout changement de dépendances ou changement structurel, vérifier le build depuis la racine `discobots/` :
+```bash
+docker build -f npc-quests/bot-quests/Dockerfile.prod -t npc-quests-bot:test .
+```
+
 ## Variables d'environnement (`bot-quests/.env`)
 ```
 DISCORD_TOKEN=...

@@ -86,9 +86,14 @@ Clé nécessaire pour l'API (`www-api/.env`) :
 - `tsconfig.json` : `rootDir` est `../` (monorepo) pour couvrir `shared-types/` hors du sous-projet
 - `ignoreDeprecations: "6.0"` présent partout — TypeScript 6, `baseUrl` déprécié mais fonctionnel
 
-## Tests
+## Vérification Docker
+Après tout changement de dépendances (`package.json`, `pnpm-lock.yaml`) ou changement structurel (nouveau fichier source, modification de `tsconfig.json`, `Dockerfile`), vérifier que les images Docker buildent correctement :
 ```bash
-cd www-api && pnpm test   # 7 tests e2e — doivent rester verts
+# Depuis la racine discobots/
+docker build -f npc-quests/www-api/Dockerfile.prod -t npc-quests-api:test .
+docker build -f npc-quests/bot-quests/Dockerfile.prod -t npc-quests-bot:test .
 ```
+Les builds doivent passer sans erreur avant de commiter.
+
 Les tests utilisent `supertest` + une instance Express en mémoire + données temporaires sur disque.
 Après migration Prisma : les tests utiliseront une DB SQLite in-memory (`:memory:`).
