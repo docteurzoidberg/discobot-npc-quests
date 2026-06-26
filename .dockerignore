@@ -1,0 +1,9 @@
+node_modules
+dist
+**/node_modules
+**/dist
+*.log
+*.local
+*.env*
+**/test
+**/__tests__

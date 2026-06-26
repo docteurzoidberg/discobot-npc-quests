@@ -1,28 +1,22 @@
 version: "3"
+
 networks:
   npc-quests:
 
 services:
   api:
     image: npc-quests-api:dev
-    hostname: npc-quests-api
     container_name: npc-quests-api
-    tty: true
     build:
-      context: ./www-api
-      dockerfile: Dockerfile.dev
+      context: ..
+      dockerfile: npc-quests/www-api/Dockerfile.dev
     env_file:
       - ./www-api/.env
     networks:
       - npc-quests
-    #uncomment to test live from host on the api
     ports:
-      - 5000:5000
-    volumes:
-      - ./www-api:/app # mount the current directory on the host to the container
-      - /app/node_modules # but not the node_modules folder
-      - ../../drz-ts-botapplication:/app/node_modules/drz-ts-botapplication
-    command: pnpm dev
+      - "5000:5000"
+    command: pnpm start:prod
     restart: unless-stopped
 
   bot:
@@ -31,34 +25,14 @@ services:
     container_name: npc-quests-bot
     tty: true
     build:
-      context: ./bot-quests
-      dockerfile: Dockerfile.dev
+      context: ..
+      dockerfile: npc-quests/bot-quests/Dockerfile.dev
     env_file:
       - ./bot-quests/.env.dev
     networks:
       - npc-quests
-    volumes:
-      - ./bot-quests:/app # mount the current directory on the host to the container
-      - /app/node_modules # but not the node_modules folder
-      - ../../drz-ts-botapplication:/app/node_modules/drz-ts-botapplication
     command: pnpm dev
     depends_on:
       - api
     restart: unless-stopped
 
-  www:
-    image: npc-quests-www:dev
-    hostname: npc-quests-www
-    container_name: npc-quests-www
-    tty: true
-    build:
-      context: ./www-front
-    environment:
-      - NUXT_PUBLIC_API_URL=http://npc-quests-api:5000
-    networks:
-      - npc-quests
-    ports:
-      - 3000:3000
-    depends_on:
-      - api
-    restart: unless-stopped

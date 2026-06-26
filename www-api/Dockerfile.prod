@@ -1,12 +1,38 @@
-FROM registry.gitlab.com/drz-docker-images/drz-botapplication-runner:latest
+## Build with repository root context so path alias @shared works.
+## Usage from repo root:
+##   docker build -f npc-quests/www-api/Dockerfile.prod -t npc-quests-api:local .
+
+FROM node:20-alpine AS builder
+ENV NODE_ENV=development \
+	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+WORKDIR /workspace
+
+# Copy only needed sources (shared types + service)
+COPY npc-quests/www-api/package.json npc-quests/www-api/pnpm-lock.yaml ./npc-quests/www-api/
+WORKDIR /workspace/npc-quests/www-api
+RUN pnpm install --frozen-lockfile
+
+# Now copy sources (shared types + rest of service)
+WORKDIR /workspace
+COPY npc-quests/shared-types ./npc-quests/shared-types
+COPY npc-quests/www-api ./npc-quests/www-api
+WORKDIR /workspace/npc-quests/www-api
+RUN pnpm build
+
+FROM node:20-alpine AS runner
+ENV NODE_ENV=production \
+	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && apk add --no-cache dumb-init
 WORKDIR /app
 
-COPY package*.json ./
-COPY pnpm-lock.yaml ./
+COPY npc-quests/www-api/package.json ./package.json
+COPY npc-quests/www-api/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN pnpm install --frozen-lockfile --prod
 
-COPY src ./src
+COPY --from=builder /workspace/npc-quests/www-api/dist ./dist
 
 EXPOSE 5000
+CMD ["dumb-init", "pnpm", "start:prod"]
 
 

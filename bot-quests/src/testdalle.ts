@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config({
   path:
     __dirname +
-    '/../.env' +
+    '../../.env' +
     (process.env.NODE_ENV ? '.' + process.env.NODE_ENV : ''),
 });
 
@@ -15,10 +15,11 @@ const avatarUrl =
 
 const questTitle = 'Boire le café';
 const questDescription = 'Quete répetable, qui consiste à boire un café';
-const prompt = `imagine un personnage de jeu rpg en style pixel-art vue top-down, qui est en train d'accomplir la quête intitulée [${questTitle}]`;
+const prompt = `imagine un personnage de jeu rpg en style pixel-art vue top-down, qui est en train d'accomplir la quête intitulée  '''${questTitle}''' aillant pour description : '''${questDescription}'''`;
 
 (async () => {
   try {
+    console.log('getting dalle image. api key: ' + process.env.OPENAI_API_KEY);
     const text = await dalle.getDallEImage(prompt);
     console.log(text);
     const tppturl = await tppt.dalle2tppt(text);
@@ -30,4 +31,4 @@ const prompt = `imagine un personnage de jeu rpg en style pixel-art vue top-down
   // `text` is not available here
 })();
 
-export {};
+export { };

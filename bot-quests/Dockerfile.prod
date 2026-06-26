@@ -1,26 +1,66 @@
-#dev dependencies. for building
-FROM registry.gitlab.com/drz-docker-images/drz-botapplication-builder:latest AS builder
+## Build with repository root context so linked local packages resolve.
+## Usage (from repo root):
+##   docker build -f npc-quests/bot-quests/Dockerfile.prod -t your-image:tag .
+
+FROM node:20-alpine AS builder
+ENV LANG=C.UTF-8 \
+	NODE_ENV=development \
+	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+WORKDIR /workspace
+
+# Copy workspace sources needed for linked deps & app
+COPY libs/drz-ts-botapplication ./libs/drz-ts-botapplication
+COPY npc-quests/shared-types ./npc-quests/shared-types
+COPY npc-quests/api-client ./npc-quests/api-client
+COPY npc-quests/bot-quests ./npc-quests/bot-quests
+
+# Install & build dependency packages first (they rely only on their own dirs)
+WORKDIR /workspace/libs/drz-ts-botapplication
+RUN pnpm install --frozen-lockfile && pnpm build
+
+WORKDIR /workspace/npc-quests/api-client
+RUN pnpm install --frozen-lockfile && pnpm build || true
+
+# Install & build bot (will pick up link: deps pointing outside via relative paths)
+WORKDIR /workspace/npc-quests/bot-quests
+RUN pnpm install --frozen-lockfile && pnpm build
+
+# Prune dev dependencies to shrink final image
+RUN pnpm prune --prod
+
+FROM node:20-alpine AS runner
+ENV LANG=C.UTF-8 \
+	NODE_ENV=production \
+	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && apk add --no-cache dumb-init
 WORKDIR /app
 
-#cache libs
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+# Copy built app plus production deps
+COPY --from=builder /workspace/npc-quests/bot-quests/dist ./dist
+COPY --from=builder /workspace/npc-quests/bot-quests/package.json ./package.json
+COPY --from=builder /workspace/npc-quests/bot-quests/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=builder /workspace/npc-quests/bot-quests/node_modules ./node_modules
 
-#build
-COPY . .
-RUN pnpm build
+# Bring over built workspace package artifacts
+COPY --from=builder /workspace/npc-quests/api-client/dist /tmp/api-client/dist
+COPY --from=builder /workspace/npc-quests/api-client/package.json /tmp/api-client/package.json
+COPY --from=builder /workspace/libs/drz-ts-botapplication/dist /tmp/drz-ts-botapplication/dist
+COPY --from=builder /workspace/libs/drz-ts-botapplication/package.json /tmp/drz-ts-botapplication/package.json
 
-#prod dependencies. for running
-FROM registry.gitlab.com/drz-docker-images/drz-botapplication-runner:latest
-WORKDIR /app
+# Replace pnpm symlinks with real directories for runtime resolution
+RUN set -e; \
+	for pkg in npc-quests-api-client drz-ts-botapplication; do \
+		if [ -L "node_modules/$pkg" ]; then rm -f "node_modules/$pkg"; fi; \
+	done; \
+	mkdir -p node_modules/npc-quests-api-client node_modules/drz-ts-botapplication; \
+	cp /tmp/api-client/package.json node_modules/npc-quests-api-client/package.json; \
+	cp -r /tmp/api-client/dist node_modules/npc-quests-api-client/dist; \
+	cp /tmp/drz-ts-botapplication/package.json node_modules/drz-ts-botapplication/package.json; \
+	cp -r /tmp/drz-ts-botapplication/dist node_modules/drz-ts-botapplication/dist; \
+	rm -rf /tmp/api-client /tmp/drz-ts-botapplication;
 
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --prod
-
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/deps/drz-ts-botapplication /deps/drz-ts-botapplication 
-
-RUN cd /deps/drz-ts-botapplication && pnpm link -g && cd /app && pnpm link drz-ts-botapplication -g
+CMD ["dumb-init", "node", "dist/index.js"]
 
 
 

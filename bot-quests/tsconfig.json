@@ -3,10 +3,12 @@
   "compilerOptions": {
     "noImplicitAny": false,
     "lib": ["ESNext"],
-    "outDir": "./dist",
+  "outDir": "./dist",
+  "rootDir": "./src",
+    "baseUrl": "./",
+  "moduleResolution": "Node16",
     "paths": {
-      "drz-ts-botapplication": ["./node_modules/drz-ts-botapplication/src"],
-      "drz-ts-botapplication/*": ["./node_modules/drz-ts-botapplication/src/*"]
+  "@shared/*": ["../shared-types/*"]
     }
   },
   "include": ["src/**/*"],

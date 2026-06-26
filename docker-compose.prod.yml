@@ -1,0 +1,33 @@
+services:
+  api:
+    image: npc-quests-api:local
+    build:
+      context: .
+      dockerfile: www-api/Dockerfile.prod
+    env_file:
+      - ./bot-quests/.env.prod
+    environment:
+      - NODE_ENV=production
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    volumes:
+      - ./www-api/data:/app/data
+
+  bot:
+    image: npc-quests-bot:local
+    build:
+      context: ../..
+      dockerfile: npc-quests/bot-quests/Dockerfile.prod
+    depends_on:
+      - api
+    env_file:
+      - ./bot-quests/.env.prod
+    environment:
+      - NODE_ENV=production
+      - API_URL=http://api:5000
+    restart: unless-stopped
+
+networks:
+  default:
+    name: npc-quests-prod

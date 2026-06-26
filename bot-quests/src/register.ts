@@ -1,6 +1,6 @@
 import * as dotenv from 'dotenv';
 
-import { BotApplicationOptions } from 'drz-ts-botapplication/src/types/BotApplicationOptions';
+import type { BotApplicationOptions } from 'drz-ts-botapplication';
 
 import BotApplication from "drz-ts-botapplication";
 

@@ -2,7 +2,8 @@
 import * as dotenv from 'dotenv';
 import { default as logger } from './logger';
 import * as schedule from 'node-schedule';
-import * as api from './lib/quests-api';
+import { NpcQuestsApiClient } from 'npc-quests-api-client';
+import fetch from 'node-fetch';
 import BotApplication from 'drz-ts-botapplication';
 
 
@@ -22,7 +23,7 @@ const basePath = process.env.BASE_PATH || process.cwd() || __dirname;
 //});
 
 import { GatewayIntentBits, Partials } from 'discord.js';
-import { BotApplicationOptions } from 'drz-ts-botapplication/src/types/BotApplicationOptions';
+import type { BotApplicationOptions } from 'drz-ts-botapplication';
 
 const appEnv = {
   API_URL: process.env.API_URL || '',
@@ -49,11 +50,13 @@ const clientOptions = {
 
 //schedule jobs?
 if (appConfig.RUN_JOBS) {
+  const apiClient = new NpcQuestsApiClient({ baseUrl: appEnv.API_URL });
   //reset daily quest job
-  const job = schedule.scheduleJob('0 0 * * *', () => {
+  const job = schedule.scheduleJob('0 0 * * *', async () => {
     logger.info('Resetting daily quests');
     try {
-      api.resetDailyQuests();
+      await apiClient.resetDailyQuests();
+      logger.info('Daily quests reset');
     } catch (err: any) {
       logger.error(`Error reseting daily quests: ${err}`);
       logger.debug(err.stack);

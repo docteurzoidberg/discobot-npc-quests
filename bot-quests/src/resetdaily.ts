@@ -8,7 +8,7 @@ dotenv.config({
 });
 
 import { default as logger } from './logger';
-import * as api from './lib/quests-api';
+import { NpcQuestsApiClient } from 'npc-quests-api-client';
 
 //parsing env variables
 const API_URL = process.env.API_URL || false;
@@ -19,12 +19,14 @@ if (!API_URL) {
   process.exit(1);
 }
 
+
 const main = async () => {
   try {
-    const result = await api.resetDailyQuests();
+    const apiClient = new NpcQuestsApiClient({ baseUrl: API_URL });
+    const result = await apiClient.resetDailyQuests();
     logger.info(`Result:`);
     logger.info(result);
-  } catch (err) { // Remove the type annotation from the catch clause variable
+  } catch (err) {
     logger.error(`Error reseting daily quests: ${err}`);
     logger.debug((err as Error).stack);
   }

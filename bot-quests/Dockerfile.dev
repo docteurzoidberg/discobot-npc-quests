@@ -1,45 +1,44 @@
-FROM node:18-alpine3.16 AS builder
+## Unified dev Dockerfile (root build context) for bot
+## Build from repo root:
+##   docker build -f npc-quests/bot-quests/Dockerfile.dev -t npc-quests-bot:dev .
 
-ENV LANG C.UTF-8
-ENV EDITOR nano
+FROM node:20-alpine AS base
 
-WORKDIR /app
+ENV LANG=C.UTF-8 \
+	NODE_ENV=development \
+	EDITOR=nano \
+	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-#cache dependencies
-COPY package*.json ./
-RUN npm ci
+RUN corepack enable && apk add --no-cache dumb-init bash
 
-COPY . .
+WORKDIR /workspace
 
-RUN npm run build \
-&& rm -rf node_modules \
-&& npm ci --omit=dev
+# Copy manifests first for better caching
+COPY libs/drz-ts-botapplication/package.json ./libs/drz-ts-botapplication/package.json
+COPY npc-quests/api-client/package.json ./npc-quests/api-client/package.json
+COPY npc-quests/bot-quests/package.json ./npc-quests/bot-quests/package.json
+COPY npc-quests/bot-quests/pnpm-lock.yaml ./npc-quests/bot-quests/pnpm-lock.yaml
 
-FROM builder AS register
+# Pre-install bot deps (links may point to not-yet-copied dirs; that's OK)
+WORKDIR /workspace/npc-quests/bot-quests
+RUN pnpm install --frozen-lockfile || true
 
-ARG BOT_TOKEN
-ARG DISCORD_CLIENT_ID
-ARG DISCORD_GUILD_ID
+# Copy sources for linked/local packages & bot
+WORKDIR /workspace
+COPY libs/drz-ts-botapplication ./libs/drz-ts-botapplication
+COPY npc-quests/api-client ./npc-quests/api-client
+COPY npc-quests/shared-types ./npc-quests/shared-types
+COPY npc-quests/bot-quests ./npc-quests/bot-quests
 
-ENV LANG C.UTF-8
-ENV EDITOR nano
-ENV DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID
-ENV DISCORD_GUILD_ID=$DISCORD_GUILD_ID
-ENV BOT_TOKEN=$BOT_TOKEN
+# Build dependency packages
+WORKDIR /workspace/libs/drz-ts-botapplication
+RUN pnpm install --frozen-lockfile && pnpm build
 
-WORKDIR /app
+WORKDIR /workspace/npc-quests/api-client
+RUN pnpm install --frozen-lockfile && pnpm run build || true
 
-RUN npm run register
+# Build bot once (dev script will rebuild again at runtime)
+WORKDIR /workspace/npc-quests/bot-quests
+RUN pnpm install --frozen-lockfile && pnpm build || true
 
-FROM builder AS runner
-
-ENV LANG C.UTF-8
-ENV EDITOR nano
-RUN apk add dumb-init
-RUN mkdir /data
-
-# APP dir
-WORKDIR /app
-
-# RUN
-CMD ["dumb-init", "npm", "start"]
+CMD ["dumb-init", "pnpm", "start"]

@@ -1,15 +1,39 @@
-import BotApplication from 'drz-ts-botapplication';
+import BotApplication, { helpers } from 'drz-ts-botapplication';
+import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, AutocompleteInteraction, CacheType, Channel, User as DiscordUser } from 'discord.js';
+import { NpcQuestsApiClient } from 'npc-quests-api-client';
+import type { QuestObject } from '@shared/QuestObject';
+import type { UserSettings } from '@shared/User';
 
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const API_URL = process.env.API_URL || '';
+const apiClient = new NpcQuestsApiClient({ baseUrl: API_URL });
 
-const api = require('../lib/quests-api');
-const dalle = require('../lib/openai-dall-e');
-const tppt = require('../lib/tppt-api');
-const helpers = require('../lib/discobot-helpers');
-
-const getTime = (date): number => {
-  return date ? new Date(date).getTime() : 0;
+const api = {
+  getUserSettings: (userId: number) => apiClient.getUserSettings(userId),
+  setUserSettings: (userId: number, settings: UserSettings) => apiClient.setUserSettings(userId, settings),
+  getChannelsWithQuests: () => apiClient.listChannelsWithQuests(),
+  getChannelQuests: (channelId: string) => apiClient.listQuests(channelId),
+  getChannelQuestById: (channelId: string, questId: string) => apiClient.getQuest(channelId, questId),
+  createChannelQuest: (channelId: string, quest: Omit<QuestObject, 'id'> | any) => apiClient.createQuest(channelId, quest),
+  updateChannelQuest: (channelId: string, questId: string, quest: Partial<QuestObject>) => apiClient.updateQuest(channelId, questId, quest),
+  startChannelQuest: (channelId: string, questId: string, userId: number) => apiClient.startQuest(channelId, questId, userId),
+  stopChannelQuest: (channelId: string, questId: string, userId: number) => apiClient.stopQuest(channelId, questId, userId),
+  completeChannelQuest: (channelId: string, questId: string, userId: number) => apiClient.completeQuest(channelId, questId, userId),
+  uncompleteChannelQuest: (channelId: string, questId: string) => apiClient.uncompleteQuest(channelId, questId),
+  undeleteChannelQuest: (channelId: string, questId: string) => apiClient.undeleteQuest(channelId, questId),
+  deleteChannelQuest: (channelId: string, questId: string) => apiClient.deleteQuest(channelId, questId),
+  addPlayerToQuest: (channelId: string, questId: string, userId: number) => apiClient.addPlayer(channelId, questId, userId),
+  removePlayerFromQuest: (channelId: string, questId: string, userId: number) => apiClient.removePlayer(channelId, questId, userId),
+  addTagToQuest: (channelId: string, questId: string, tag: string) => apiClient.addTag(channelId, questId, tag),
+  removeTagFromQuest: (channelId: string, questId: string, tag: string) => apiClient.removeTag(channelId, questId, tag),
 };
+import * as dalle from '../lib/openai-dall-e';
+import * as tppt from '../lib/tppt-api';
+
+const getTime = (date?: string | null): number => (date ? new Date(date).getTime() : 0);
+
+type QuestIdChoice = { name: string; value: string };
+type ChannelChoice = { name: string; value: string };
+type UserChoice = { name: string; value: string };
 
 //emojis
 
@@ -522,7 +546,7 @@ const _formatQuestId = (questId) => {
   return `**${helpers.toFullWidthString(questId)}**`;
 };
 
-const _formatQuestListItem = (quest) => {
+const _formatQuestListItem = (quest: QuestObject) => {
   //add <> to urls in title  and description to prevent embed
   let title = helpers.preventEmbed(quest.title);
   let tagsArray = quest.tags || [];
@@ -533,7 +557,7 @@ const _formatQuestListItem = (quest) => {
   }
 
   const showId = true; //todo
-  const questId = showId ? `${_formatQuestId(quest.id)}>` : '';
+  const questId = showId ? `${_formatQuestId(quest.id)}` : '';
 
   const questCompleted = quest.dateCompleted ? '☑' : '☐';
   const questPrivate = quest.private ? '🔒' : '';
@@ -550,7 +574,7 @@ const _formatQuestListItem = (quest) => {
   return `${questId} ${questCompleted} ${striked}[${title}]${tagsText}${striked} ${questPrivate}${questMembers}${questDaily}${questRepeat}`;
 };
 
-const _formatQuestTitle = (title) => {
+const _formatQuestTitle = (title: string) => {
   let questTitle = title || '';
   //if empty title, use "Sans titre"
   if (questTitle === '') {
@@ -572,7 +596,8 @@ Public:
 **Nom**: John Zoidberg
 **Avatar**: <https://cdn.discordapp.com/avatars/123456789012345678/123456789012345678.png>
 */
-const _formatSettings = (settings) => {
+const _formatSettings = (settings: UserSettings | null | undefined) => {
+  if (!settings) return 'Aucun paramètre';
   const announceCreate = settings.ANNOUNCE_CREATE ? '✅' : '❌';
   const announceUpdate = settings.ANNOUNCE_UPDATE ? '✅' : '❌';
   const announceStart = settings.ANNOUNCE_START ? '✅' : '❌';
@@ -587,7 +612,7 @@ const _formatSettings = (settings) => {
 };
 //format quest for display in autocomplete prompt
 /* XX Titre */
-const _formatAutocompleteQuest = (quest) => {
+const _formatAutocompleteQuest = (quest: QuestObject): QuestIdChoice => {
   let questTitle = quest.title || '';
   //if empty title, use "Sans titre"
   if (questTitle === '') {
@@ -600,125 +625,102 @@ const _formatAutocompleteQuest = (quest) => {
   };
 };
 
-const _formatAutocompleteChannel = (channel) => {
-  return {
-    name: `#${channel.name.length > 24
-      ? channel.name.substring(0, 21) + '...'
-      : channel.name
-      }}`,
-    value: channel.id,
-  };
+const _formatAutocompleteChannel = (channel: Channel): ChannelChoice => {
+  const anyChannel = channel as any;
+  const channelName: string = typeof anyChannel.name === 'string' ? anyChannel.name : anyChannel.id;
+  const short = channelName.length > 24 ? channelName.substring(0, 21) + '...' : channelName;
+  return { name: `#${short}`, value: anyChannel.id };
 };
 
-const _formatAutocompleteUser = (user) => {
-  return {
-    name: user.username,
-    value: user.id,
-  };
-};
+const _formatAutocompleteUser = (user: DiscordUser): UserChoice => ({ name: user.username, value: user.id });
 
-const amap = async (arr, fun) =>
-  await Promise.all(arr.map(async (v) => await fun(v)));
+const amap = async <T, U>(arr: T[], fun: (v: T) => Promise<U>): Promise<U[]> => Promise.all(arr.map(async (v) => fun(v)));
 
-const _getUserName = async (app, interaction, userNameOrId) => {
+const _getUserName = async (
+  app: BotApplication,
+  interaction: ChatInputCommandInteraction | AutocompleteInteraction,
+  userNameOrId: string | number | null | undefined
+): Promise<string> => {
   const unknown = 'Utilisateur inconnu';
-  if (!userNameOrId) {
-    return unknown;
-  }
-  if (userNameOrId.match(/^[0-9]+$/)) {
+  if (userNameOrId == null) return unknown;
+  const str = String(userNameOrId);
+  if (/^[0-9]+$/.test(str)) {
     try {
       const guild = await app.client.guilds.fetch(interaction.guildId);
-      const member = await guild.members.fetch(userNameOrId);
+      const member = await guild.members.fetch(str);
       if (!member) {
-        app.logger.error('user not in guild: ' + userNameOrId);
+        app.logger.error('user not in guild: ' + str);
         return unknown;
       }
       return member.nickname || member.user.username;
-      //const user = app.client.users.cache.get(userNameOrId);
-      //if (!user) {
-      //  app.logger.error('user not in cache: ' + userNameOrId);
-      //  const guild = await app.client.guilds.fetch(interaction.guildId);
-      //  const member = await guild.members.fetch(userid);
-      //  if (!member) {
-      //    app.logger.error('user not in guild: ' + userNameOrId);
-      //    return unknown;
-      //  }
-      //  return member.username;
-      // }
-      //return user.username;
-    } catch (error) {
+    } catch {
       return unknown;
     }
   }
-  return userNameOrId;
+  return str;
 };
 
-const _getUserTag = async (app: BotApplication, interaction, userNameOrId) => {
+const _getUserTag = async (
+  app: BotApplication,
+  interaction: ChatInputCommandInteraction | AutocompleteInteraction,
+  userNameOrId: string | number | null | undefined
+): Promise<string> => {
   const unknown = 'Utilisateur inconnu';
-  if (!userNameOrId) {
-    return unknown;
-  }
-  if (userNameOrId.match(/^[0-9]+$/)) {
+  if (userNameOrId == null) return unknown;
+  const str = String(userNameOrId);
+  if (/^[0-9]+$/.test(str)) {
     try {
       const guild = await app.client.guilds.fetch(interaction.guildId);
-      const member = await guild.members.fetch(userNameOrId);
+      const member = await guild.members.fetch(str);
       if (!member) {
-        app.logger.error('user not in guild: ' + userNameOrId);
+        app.logger.error('user not in guild: ' + str);
         return unknown;
       }
       return `<@${member.id}>`;
-      //const user = app.client.users.cache.get(userNameOrId);
-      //if (!user) {
-      //  app.logger.error('user not in cache: ' + userNameOrId);
-      //  return unknown;
-      //}
-      //return `<@${user.id}>`;
-    } catch (error) {
+    } catch {
       return unknown;
     }
   }
-  return userNameOrId;
+  return str;
 };
 
 const _getUserNames = async (
   app: BotApplication,
-  interaction,
-  usersOrIds = []
-) => {
-  const usernames = await amap(usersOrIds, async (userNameOrId) => {
-    const userName = await _getUserName(app, interaction, userNameOrId);
-    return userName;
-  });
-  return usernames;
-};
+  interaction: ChatInputCommandInteraction | AutocompleteInteraction,
+  usersOrIds: (string | number)[] = []
+): Promise<string[]> => amap(usersOrIds, async (userNameOrId) => _getUserName(app, interaction, userNameOrId));
 
 const _getUserTags = async (
   app: BotApplication,
-  interaction,
-  usersOrIds = []
-) => {
-  const userTags = await amap(usersOrIds, async (userNameOrId) => {
-    const userTag = await _getUserTag(app, interaction, userNameOrId);
-    return userTag;
-  });
-  return userTags;
-};
+  interaction: ChatInputCommandInteraction | AutocompleteInteraction,
+  usersOrIds: (string | number)[] = []
+): Promise<string[]> => amap(usersOrIds, async (userNameOrId) => _getUserTag(app, interaction, userNameOrId));
 
-const _generateDallePrompt = (title) => {
-  const prompt = `imagine un personnage de jeu rpg en style pixel-art vue top-down, qui est en train d'accomplir la quête intitulée [${title}]`;
-  return prompt;
+const _generateDallePrompt = (title: string, description: string, channelName: string): string => {
+  //const prompt `draw a top-down pixel art character, in the style of a rpg game who is on a quest called \'\'\'${title}\'\'\' in the quest line name '''${channelName}''' with this description: \'\'\'${description}'''.`;
+
+
+  //remove '[Q]' from channel name
+  const channel = channelName.replace('[Q]', '');
+
+
+  if (description !== '')
+    return `imagine un personnage de jeu rpg en style pixel-art vue top-down, qui est en train d'accomplir la quête intitulée  \'\'\'${title}\'\'\' dans la série de quête nommée '''${channel}''' avec cette description: \'\'\'${description}'''.`;
+
+  return `imagine un personnage de jeu rpg en style pixel-art vue top-down, qui est en train d'accomplir la quête intitulée  \'\'\'${title}\'\'\' dans la série de quête nommée '''${channel}'''.`;
 };
 
 const _generateQuestEmbedShort = async (
   app: BotApplication,
-  interaction,
-  quest
+  interaction: ChatInputCommandInteraction,
+  quest: QuestObject
 ) => {
   let title = helpers.preventEmbed(quest.title) || '*Sans titre*';
   let description = quest.description || '*Aucune description*';
   let icon = quest.icon || '';
   let image = quest.image || '';
-  let players = quest.players || [];
+  const playersIds: (string | number)[] = (quest.players || []).map(p => (p as any).id ?? p);
+  let players = playersIds;
 
   const options: Array<string> = [];
   if (quest.private) options.push('🔒 privée');
@@ -726,21 +728,23 @@ const _generateQuestEmbedShort = async (
   if (quest.repeat) options.push('🔁 répétable');
   //if (players.length > 1) options.push('👥 groupe');
 
-  const createdByUser =
-    quest.dateCreated && quest.createdBy ? quest.createdBy : false;
-  const completedByUser =
-    quest.dateCompleted && quest.completedBy ? quest.completedBy : false;
-  const startedbyUser =
-    quest.dateStarted && quest.startedBy ? quest.startedBy : false;
+  const createdByUser: string | number | null = quest.dateCreated && quest.createdBy != null ? quest.createdBy : null;
+  const completedByUser: string | number | null = quest.dateCompleted && quest.completedBy != null ? quest.completedBy : null;
+  const startedbyUser: string | number | null = quest.dateStarted && quest.startedBy != null ? quest.startedBy : null;
 
   //completed = green, started = blue, other = color from id
-  const color = quest.dateCompleted ? 0x00ff00 : quest.dateStarted ? 0x0000ff : helpers.colorFromId(quest.id);
+  const color = quest.dateCompleted
+    ? 0x00ff00
+    : quest.dateStarted
+      ? 0x0000ff
+      : parseInt(helpers.colorFromId(quest.id).replace('#', ''), 16);
 
   //completed or stared or created by user
-  const footerUser =
-    completedByUser ? await _getUserName(app, interaction, completedByUser)
-      : startedbyUser ? await _getUserName(app, interaction, startedbyUser)
-        : await _getUserName(app, interaction, createdByUser);
+  const footerUser = completedByUser != null
+    ? await _getUserName(app, interaction, completedByUser)
+    : startedbyUser != null
+      ? await _getUserName(app, interaction, startedbyUser)
+      : await _getUserName(app, interaction, createdByUser);
 
   const footerStatus =
     (quest.dateCompleted && completedByUser) ? '✅ accompli par' :
@@ -750,7 +754,7 @@ const _generateQuestEmbedShort = async (
   const footerOptions = options.join(' ') + '\n';
 
   const descriptionPlayerEmoji = players.length > 1 ? '👥' : '👤';
-  const userTags = await _getUserTags(app, interaction, players);
+  const userTags = await _getUserTags(app, interaction, playersIds);
   const descriptionPlayers = userTags.join(', ');
 
 
@@ -785,7 +789,7 @@ const _generateQuestEmbedShort = async (
   return msgEmbed;
 };
 
-const _generateQuestEmbed = async (app: BotApplication, interaction, quest) => {
+const _generateQuestEmbed = async (app: BotApplication, interaction: ChatInputCommandInteraction, quest: QuestObject) => {
   const emojiDaily = '📅';
   const emojiRepeat = '🔁';
   const emojiCompleted = '✅';
@@ -800,47 +804,38 @@ const _generateQuestEmbed = async (app: BotApplication, interaction, quest) => {
   let image = quest.image || '';
   let icon = quest.icon || '';
   let give = quest.give || '';
-  let players = await _getUserTags(app, interaction, quest.players || []);
+  const playersIdsFull: (string | number)[] = (quest.players || []).map(p => (p as any).id ?? p);
+  let players = await _getUserTags(app, interaction, playersIdsFull);
 
   //completed = green, started = blue, other = color from id
-  const color = quest.dateCompleted ? 0x00ff00 : quest.dateStarted ? 0x0000ff : helpers.colorFromId(quest.id);
+  const color = quest.dateCompleted
+    ? 0x00ff00
+    : quest.dateStarted
+      ? 0x0000ff
+      : parseInt(helpers.colorFromId(quest.id).replace('#', ''), 16);
 
   const createdBy = quest.createdBy || '';
   const completedBy = quest.completedBy || '';
   const startedBy = quest.startedBy || '';
 
-  let createdByUser = false;
-  if (createdBy !== '') {
-    createdByUser = createdBy;
-  } else if (players.length > 0) {
-    createdByUser = players[0];
-  }
-
-  let completedByUser = false;
-  if (completedBy !== '') {
-    completedByUser = completedBy;
-  }
-
-  let startedByUser = false;
-  if (startedBy !== '') {
-    startedByUser = startedBy;
-  }
+  let createdByUser: string | number | null = createdBy || null;
+  if (createdByUser == null && playersIdsFull.length > 0) createdByUser = playersIdsFull[0];
+  let completedByUser: string | number | null = completedBy || null;
+  let startedByUser: string | number | null = startedBy || null;
 
 
   //TODO: utiliser createdBy / completedBy
-  const footerUser =
-    quest.dateCompleted && completedByUser
-      ? await _getUserName(app, interaction, completedByUser)
-      : quest.dateStarted && startedByUser
-        ? await _getUserName(app, interaction, startedByUser)
-        : await _getUserName(app, interaction, createdByUser);
+  const footerUser = quest.dateCompleted && completedByUser != null
+    ? await _getUserName(app, interaction, completedByUser)
+    : quest.dateStarted && startedByUser != null
+      ? await _getUserName(app, interaction, startedByUser)
+      : await _getUserName(app, interaction, createdByUser);
 
-  const footerStatus =
-    quest.dateCompleted && completedByUser
-      ? `${emojiCompleted} Accompli par`
-      : quest.dateStarted && startedByUser
-        ? `${emojiStarted} Commencé par`
-        : `${emojiCreated} Crée par`;
+  const footerStatus = quest.dateCompleted && completedByUser != null
+    ? `${emojiCompleted} Accompli par`
+    : quest.dateStarted && startedByUser != null
+      ? `${emojiStarted} Commencé par`
+      : `${emojiCreated} Crée par`;
 
   const footerPrivate = quest.private ? ' ' + emojiPrivate : '';
 
@@ -865,7 +860,7 @@ const _generateQuestEmbed = async (app: BotApplication, interaction, quest) => {
 
   let descriptionMsg = `**Description**\n${description}`;
 
-  if (quest.dateCreated && createdByUser) {
+  if (quest.dateCreated && createdByUser != null) {
     const userTag = await _getUserTag(app, interaction, createdByUser);
     //console.log('userTag', userTag);
     msgEmbed.addFields({
@@ -875,7 +870,7 @@ const _generateQuestEmbed = async (app: BotApplication, interaction, quest) => {
     });
   }
 
-  if (quest.dateCompleted && completedByUser) {
+  if (quest.dateCompleted && completedByUser != null) {
     const userTag = await _getUserTag(app, interaction, completedByUser);
     //console.log('userTag', userTag);
     msgEmbed.addFields({
@@ -885,7 +880,7 @@ const _generateQuestEmbed = async (app: BotApplication, interaction, quest) => {
     });
   }
 
-  if (quest.dateStarted && startedByUser) {
+  if (quest.dateStarted && startedByUser != null) {
     const userTag = await _getUserTag(app, interaction, startedByUser);
     //console.log('userTag', userTag);
     msgEmbed.addFields({
@@ -933,11 +928,14 @@ const _generateQuestEmbed = async (app: BotApplication, interaction, quest) => {
   return msgEmbed;
 };
 
-async function commandAdd(app: BotApplication, interaction) {
+async function commandAdd(app: BotApplication, interaction: ChatInputCommandInteraction) {
+
+  app.logger.debug('commandAdd, cache may crash');
   const userName = app.client.users.cache.get(interaction.user.id).username; //TODO: check if user exists
+
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const channelName = interaction.channel.name;
+  const channelName = (interaction.channel as any)?.name ?? 'unknown-channel';
   const title = interaction.options.getString('title');
   const description = interaction.options.getString('description');
   let image = interaction.options.getString('image') || '';
@@ -951,18 +949,45 @@ async function commandAdd(app: BotApplication, interaction) {
 
   //Autogen images with dall-e?
   if (app.opts?.appConfig?.USE_DALLE && (image === '' || icon === '')) {
-    const prompt = _generateDallePrompt(title);
+
+    let tpptUrl = "";
+    let prompt = "";
+
+    try {
+      prompt = await dalle.getPromptWithGpt(title || '', description || '', channelName);
+      //check if response containe 'PROMPT:' and use default prompt if not
+      if (!prompt.includes('PROMPT:')) {
+        throw new Error('Réponse prompt invalide: ' + prompt);
+      }
+      //remove 'PROMPT:' from prompt
+      prompt = prompt.replace('PROMPT:', '');
+    } catch (error: any) {
+      app.logger.error('Erreur lors de la génération du prompt avec GPT-3. Utilisation du prompt par défaut');
+      app.logger.debug(error.message);
+      prompt = _generateDallePrompt(title || '', description || '', channelName);
+    }
+
+    app.logger.debug(prompt);
 
     //take long time so tell discord
     deferred = true;
     interaction.deferReply({ ephemeral: true });
 
-    const dalleImage = await dalle.getDallEImage(prompt);
-    app.logger.debug(dalleImage);
-
-    //uploads to tppt
-    const tpptUrl = await tppt.dalle2tppt(dalleImage);
-    app.logger.debug(tpptUrl);
+    try {
+      const dalleImage = await dalle.getDallEImage(prompt);
+      app.logger.debug(dalleImage);
+      try {
+        //uploads to tppt
+        tpptUrl = await tppt.dalle2tppt(dalleImage);
+        app.logger.debug(tpptUrl);
+      } catch (tpptError: unknown) { // Specify the type of 'tpptError' as 'Error'
+        app.logger.error('Erreur lors de l\'upload de l\'image sur tppt');
+        app.logger.debug((tpptError as Error).message); // Type assertion to specify the type of 'tpptError'
+      }
+    } catch (dalleError: unknown) {
+      app.logger.error('Erreur lors de la génération de l\'image avec DALL-E');
+      app.logger.debug((dalleError as Error).message); // Type assertion to specify the type of 'dalleError'
+    }
 
     if (image === '') {
       image = tpptUrl;
@@ -973,23 +998,23 @@ async function commandAdd(app: BotApplication, interaction) {
   }
 
   //TODO: validation ?
-  const quest = {
-    createdBy: userId,
-    title: title,
-    description: description,
+  const quest: Partial<QuestObject> & { players: { id: number }[] } = {
+    createdBy: Number(userId),
+    title: title || '',
+    description: description || '',
     image: image,
     icon: icon,
     give: give,
     daily: daily,
     repeat: repeat,
     private: isPrivate,
-    players: [userId],
+    players: [{ id: Number(userId) }],
   };
 
   try {
     app.logger.info(
       `Ajout d'une quête ${_formatQuestTitle(
-        title
+        title || ''
       )} dans ${helpers.formatChannelName(
         channelName
       )} par ${helpers.formatUsername(userName)}`
@@ -998,15 +1023,12 @@ async function commandAdd(app: BotApplication, interaction) {
     app.logger.debug(newQuest);
     if (!deferred) {
       interaction.reply({
-        content: `Quête ${_formatQuestTitle(quest.title)} ajoutée ! (ID: ${newQuest.id
-          })`,
+        content: `Quête ${_formatQuestTitle(quest.title || '')} ajoutée ! (ID: ${newQuest.id})`,
         ephemeral: true,
       });
     } else {
       interaction.editReply({
-        content: `Quête ${_formatQuestTitle(quest.title)} ajoutée ! (ID: ${newQuest.id
-          })`,
-        ephemeral: true,
+        content: `Quête ${_formatQuestTitle(quest.title || '')} ajoutée ! (ID: ${newQuest.id})`,
       });
     }
   } catch (error: any) {
@@ -1016,10 +1038,11 @@ async function commandAdd(app: BotApplication, interaction) {
   }
 }
 
-async function commandUpdate(app: BotApplication, interaction) {
+async function commandUpdate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName = interaction.channel.name;
-  const channelId = interaction.channel.id;
+  const channelAny: any = interaction.channel as any;
+  const channelName: string = channelAny?.name ?? 'unknown-channel';
+  const channelId: string = channelAny?.id ?? interaction.channelId;
 
   //required
   const id = interaction.options.getString('id');
@@ -1055,7 +1078,7 @@ async function commandUpdate(app: BotApplication, interaction) {
 
     //only provide fields which are not false
     //const quest = {};
-    const quest = await api.getChannelQuestById(channelId, id);
+    const quest = await api.getChannelQuestById(channelId, id!);
     if (title !== false) {
       quest.title = title;
     }
@@ -1072,11 +1095,11 @@ async function commandUpdate(app: BotApplication, interaction) {
       quest.icon = optionnalNull(icon);
     }
 
-    if (isPrivate !== undefined) quest.private = isPrivate;
-    if (daily !== undefined) quest.daily = daily;
-    if (repeat !== undefined) quest.repeat = repeat;
+    if (isPrivate != null) quest.private = isPrivate;
+    if (daily != null) quest.daily = daily;
+    if (repeat != null) (quest as any).repeat = repeat;
 
-    const updatedQuest = await api.updateChannelQuest(channelId, id, quest);
+    const updatedQuest = await api.updateChannelQuest(channelId, id!, quest);
     app.logger.debug(updatedQuest);
     interaction.reply({ content: `Quête [${id}] modifiée !`, ephemeral: true });
   } catch (error: any) {
@@ -1086,7 +1109,7 @@ async function commandUpdate(app: BotApplication, interaction) {
   }
 }
 
-async function commandShow(app: BotApplication, interaction, ephemeral = true) {
+async function commandShow(app: BotApplication, interaction: ChatInputCommandInteraction, ephemeral = true) {
   const userName = app.client.users.cache.get(interaction.user.id).username;
   //const channelName = interaction.channel.name;
   const id = interaction.options.getString('id');
@@ -1097,11 +1120,11 @@ async function commandShow(app: BotApplication, interaction, ephemeral = true) {
   const channel = interaction.options.getChannel('channel') || false;
 
   let channelId = interaction.channelId;
-  let channelName = interaction.channel.name;
+  let channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
 
   if (channel !== false) {
-    channelId = channel.id;
-    channelName = channel.name;
+    channelId = (channel as any).id;
+    channelName = (channel as any).name ?? 'unknown-channel';
   }
 
   const inChannelMsg = ` (de ${helpers.formatChannelName(channelName)})`;
@@ -1110,11 +1133,11 @@ async function commandShow(app: BotApplication, interaction, ephemeral = true) {
   try {
     app.logger.info(
       `Affichage de la quête [${id}]${inChannelMsg} dans ${helpers.formatChannelName(
-        interaction.channel.name
+        (interaction.channel as any)?.name ?? 'unknown-channel'
       )} par ${helpers.formatUsername(userName)} ` +
       (ephemeral === true ? '(en privé)' : '(en public)')
     );
-    const quest = await api.getChannelQuestById(channelId, id);
+    const quest = await api.getChannelQuestById(channelId, id!);
 
     app.logger.debug(quest);
     const msg = short
@@ -1137,14 +1160,14 @@ async function commandShow(app: BotApplication, interaction, ephemeral = true) {
   }
 }
 
-async function commandList(app: BotApplication, interaction) {
+async function commandList(app: BotApplication, interaction: ChatInputCommandInteraction) {
 
   const userName = app.client.users.cache.get(interaction.user.id).username;
 
   const channel = interaction.options.getChannel('channel') || false;
 
   let channelId = interaction.channelId;
-  let channelName = interaction.channel.name;
+  let channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
 
   //options
   const byuser = interaction.options.getString('user') || false;
@@ -1202,12 +1225,12 @@ async function commandList(app: BotApplication, interaction) {
   }
 }
 
-async function commandStart(app: BotApplication, interaction) {
+async function commandStart(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const userName = app.client.users.cache.get(interaction.user.id).username;
   const channelId = interaction.channelId;
-  const channelName = interaction.channel.name;
-  const questId = interaction.options.getString('id');
+  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const questId = interaction.options.getString('id')!;
   try {
     app.logger.info(
       `Démarrage de la quête [${questId}] demandée dans ${helpers.formatChannelName(
@@ -1220,7 +1243,7 @@ async function commandStart(app: BotApplication, interaction) {
     //const userSettings = await api.getUserSettings(interaction.user.id);
     const [quest, userSettings] = await Promise.all([
       api.getChannelQuestById(channelId, questId),
-      api.getUserSettings(interaction.user.id),
+      api.getUserSettings(Number(interaction.user.id)),
     ]);
 
     //inconnu
@@ -1242,14 +1265,10 @@ async function commandStart(app: BotApplication, interaction) {
     }
 
 
-    const startedQuest = await api.startChannelQuest(
-      channelId,
-      questId,
-      userId
-    );
+    const startedQuest = await api.startChannelQuest(channelId, questId, Number(userId));
     app.logger.debug(startedQuest);
 
-    const isPrivate = quest.private || userSettings.ANNOUNCE_COMPLETE === false;
+    const isPrivate = (quest as any).private || (userSettings as any)?.ANNOUNCE_COMPLETE === false;
     if (isPrivate) {
       //private -> reponse en privé
       interaction.reply({
@@ -1275,12 +1294,12 @@ async function commandStart(app: BotApplication, interaction) {
   }
 }
 
-async function commandStop(app: BotApplication, interaction) {
+async function commandStop(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const userName = app.client.users.cache.get(interaction.user.id).username;
   const channelId = interaction.channelId;
-  const channelName = interaction.channel.name;
-  const questId = interaction.options.getString('id');
+  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const questId = interaction.options.getString('id')!;
   try {
     app.logger.info(
       `Arrêt de la quête [${questId}] demandée dans ${helpers.formatChannelName(
@@ -1293,7 +1312,7 @@ async function commandStop(app: BotApplication, interaction) {
     //const userSettings = await api.getUserSettings(interaction.user.id);
     const [quest, userSettings] = await Promise.all([
       api.getChannelQuestById(channelId, questId),
-      api.getUserSettings(interaction.user.id),
+      api.getUserSettings(Number(interaction.user.id)),
     ]);
 
     //inconnu
@@ -1323,10 +1342,10 @@ async function commandStop(app: BotApplication, interaction) {
       return;
     }
 
-    const stoppedQuest = await api.stopChannelQuest(channelId, questId);
+    const stoppedQuest = await api.stopChannelQuest(channelId, questId, Number(userId));
     app.logger.debug(stoppedQuest);
 
-    const isPrivate = quest.private || userSettings.ANNOUNCE_STOP === false;
+    const isPrivate = (quest as any).private || (userSettings as any)?.ANNOUNCE_STOP === false;
     if (isPrivate) {
       //private -> reponse en privé
       interaction.reply({
@@ -1352,12 +1371,12 @@ async function commandStop(app: BotApplication, interaction) {
   }
 }
 
-async function commandComplete(app: BotApplication, interaction) {
+async function commandComplete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const userName = app.client.users.cache.get(interaction.user.id).username;
   const channelId = interaction.channelId;
-  const channelName = interaction.channel.name;
-  const questId = interaction.options.getString('id');
+  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const questId = interaction.options.getString('id')!;
   try {
     app.logger.info(
       `Validation de la quête [${questId}] demandée dans ${helpers.formatChannelName(
@@ -1370,7 +1389,7 @@ async function commandComplete(app: BotApplication, interaction) {
     //const userSettings = await api.getUserSettings(interaction.user.id);
     const [quest, userSettings] = await Promise.all([
       api.getChannelQuestById(channelId, questId),
-      api.getUserSettings(interaction.user.id),
+      api.getUserSettings(Number(interaction.user.id)),
     ]);
 
     //inconnu
@@ -1383,8 +1402,8 @@ async function commandComplete(app: BotApplication, interaction) {
     }
 
     //deja completée et pas répétable
-    if (quest.dateCompleted && !quest.repeat) {
-      const canCompleteMsg = quest.daily ? "(aujourd'hui)" : '';
+    if ((quest as any).dateCompleted && !(quest as any).repeat) {
+      const canCompleteMsg = (quest as any).daily ? "(aujourd'hui)" : '';
       interaction.reply({
         content: `Quête [${questId}] déjà terminée ${canCompleteMsg}!`,
         ephemeral: true,
@@ -1392,16 +1411,12 @@ async function commandComplete(app: BotApplication, interaction) {
       return;
     }
 
-    const completedQuest = await api.completeChannelQuest(
-      channelId,
-      questId,
-      userId
-    );
+    const completedQuest = await api.completeChannelQuest(channelId, questId, Number(userId));
     app.logger.debug(completedQuest);
 
     //private or no annouce = reply to user. else to channel
 
-    const isPrivate = quest.private || userSettings.ANNOUNCE_COMPLETE === false;
+    const isPrivate = (quest as any).private || (userSettings as any)?.ANNOUNCE_COMPLETE === false;
     if (isPrivate) {
       //private -> reponse en privé
       interaction.reply({
@@ -1426,11 +1441,11 @@ async function commandComplete(app: BotApplication, interaction) {
   }
 }
 
-async function commandDelete(app: BotApplication, interaction) {
+async function commandDelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName = interaction.channel.name;
+  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
   const channelId = interaction.channelId;
-  const id = interaction.options.getString('id');
+  const id = interaction.options.getString('id')!;
   try {
     app.logger.info(
       `Suppression de la quête [${id}] dans ${helpers.formatChannelName(
@@ -1452,11 +1467,11 @@ async function commandDelete(app: BotApplication, interaction) {
   }
 }
 
-async function commandUncomplete(app: BotApplication, interaction) {
+async function commandUncomplete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName = interaction.channel.name;
+  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
   const channelId = interaction.channelId;
-  const id = interaction.options.getString('id');
+  const id = interaction.options.getString('id')!;
   try {
     app.logger.info(
       `Invalidation de la quête [${id}] dans ${helpers.formatChannelName(
@@ -1478,9 +1493,9 @@ async function commandUncomplete(app: BotApplication, interaction) {
   }
 }
 
-async function commandUndelete(app: BotApplication, interaction) {
+async function commandUndelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName = interaction.channel.name;
+  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
   const channelId = interaction.channelId;
   const id = interaction.options.getString('id');
   try {
@@ -1489,7 +1504,7 @@ async function commandUndelete(app: BotApplication, interaction) {
         channelName
       )} par ${helpers.formatUsername(userName)}`
     );
-    const undeletedQuest = await api.undeleteChannelQuest(channelId, id);
+    const undeletedQuest = await api.undeleteChannelQuest(channelId, id!);
     app.logger.debug(undeletedQuest);
     interaction.reply({
       content: `Quête ${_formatQuestId(id)} ${_formatQuestTitle(
@@ -1506,24 +1521,24 @@ async function commandUndelete(app: BotApplication, interaction) {
 
 /* Autocomplete Methods */
 
-async function autocompleteGetAllQuestIds(app: BotApplication, interaction) {
-  const quests = await api.getChannelQuests(interaction.channel.id);
+async function autocompleteGetAllQuestIds(app: BotApplication, interaction: AutocompleteInteraction) {
+  const quests = await api.getChannelQuests((interaction.channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime(b.dateCreated) - getTime(a.dateCreated);
+    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
   });
   return quests.map((quest) => _formatAutocompleteQuest(quest));
 }
 
 async function autocompleteGetStartableQuestIds(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
-  const channel = interaction.options.getChannel('channel') || interaction.channel;
+  const channel = (interaction.options as any).getChannel?.('channel') || interaction.channel;
   const quests = await api.getChannelQuests(channel.id);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime(b.dateCreated) - getTime(a.dateCreated);
+    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
   });
   return quests
     .filter((quest) =>
@@ -1535,12 +1550,12 @@ async function autocompleteGetStartableQuestIds(
 
 async function autocompleteGetStoppableQuestIds(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
-  const quests = await api.getChannelQuests(interaction.channel.id);
+  const quests = await api.getChannelQuests((interaction.channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime(b.dateCreated) - getTime(a.dateCreated);
+    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
   });
   return quests
     .filter((quest) =>
@@ -1552,13 +1567,13 @@ async function autocompleteGetStoppableQuestIds(
 
 async function autocompleteGetDeletableQuestIds(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
   const channel = interaction.channel;
-  const quests = await api.getChannelQuests(channel.id);
+  const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b): number => {
-    return getTime(b.dateCreated) - getTime(a.dateCreated);
+    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
   });
   return quests
     .filter(
@@ -1569,13 +1584,13 @@ async function autocompleteGetDeletableQuestIds(
 
 async function autocompleteGetDeletedQuestIds(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
   const channel = interaction.channel;
-  const quests = await api.getChannelQuests(channel.id);
+  const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime(b.dateCreated) - getTime(a.dateCreated);
+    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
   });
   return quests
     .filter((quest) => quest.dateDeleted)
@@ -1584,13 +1599,13 @@ async function autocompleteGetDeletedQuestIds(
 
 async function autocompleteGetCompletableQuestIds(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
   const channel = interaction.channel;
-  const quests = await api.getChannelQuests(channel.id);
+  const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime(b.dateCreated) - getTime(a.dateCreated);
+    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
   });
 
   //function to check if daily quest is obsolete (more than 1 day old)
@@ -1620,10 +1635,10 @@ async function autocompleteGetCompletableQuestIds(
 
 async function autocompleteGetCompletedQuestIds(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
   const channel = interaction.channel;
-  const quests = await api.getChannelQuests(channel.id);
+  const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
     return getTime(b.dateCreated) - getTime(a.dateCreated);
@@ -1639,7 +1654,7 @@ async function autocompleteGetCompletedQuestIds(
 //return all current interaction guild 's channels with at least one quest
 async function autocompleteGetAllChannelsWithQuests(
   app: BotApplication,
-  interaction
+  interaction: AutocompleteInteraction
 ) {
   const channelsIdWithQuests = await api.getChannelsWithQuests();
   const channels = channelsIdWithQuests.map(async (channelId) => {
@@ -1654,40 +1669,40 @@ async function autocompleteGetAllChannelsWithQuests(
 
 /* Command Methods */
 
-async function commandSettingsAnnounceCreate(app: BotApplication, interaction) {
+async function commandSettingsAnnounceCreate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_CREATE = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_CREATE = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_CREATE mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_CREATE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.member
-      } set ANNOUNCE_CREATE setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_CREATE setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
   }
 }
 
-async function commandSettingsAnnounceUpdate(app: BotApplication, interaction) {
+async function commandSettingsAnnounceUpdate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_UPDATE = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_UPDATE = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_UPDATE mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_UPDATE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.user.username
-      } set ANNOUNCE_UPDATE setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_UPDATE setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
@@ -1696,21 +1711,21 @@ async function commandSettingsAnnounceUpdate(app: BotApplication, interaction) {
 
 async function commandSettingsAnnounceComplete(
   app: BotApplication,
-  interaction
+  interaction: ChatInputCommandInteraction
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_COMPLETE = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_COMPLETE = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_COMPLETE mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_COMPLETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.member
-      } set ANNOUNCE_COMPLETE setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_COMPLETE setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
@@ -1719,21 +1734,21 @@ async function commandSettingsAnnounceComplete(
 
 async function commandSettingsAnnounceStart(
   app: BotApplication,
-  interaction
+  interaction: ChatInputCommandInteraction
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_START = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_START = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_START mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_START mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.member
-      } set ANNOUNCE_START setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_START setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
@@ -1742,21 +1757,21 @@ async function commandSettingsAnnounceStart(
 
 async function commandSettingsAnnounceStop(
   app: BotApplication,
-  interaction
+  interaction: ChatInputCommandInteraction
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_STOP = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_STOP = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_STOP mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_STOP mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.member
-      } set ANNOUNCE_STOP setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_STOP setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
@@ -1766,43 +1781,41 @@ async function commandSettingsAnnounceStop(
 
 async function commandSettingsAnnounceUncomplete(
   app: BotApplication,
-  interaction
+  interaction: ChatInputCommandInteraction
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_UNCOMPLETE = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_UNCOMPLETE = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_UNCOMPLETE mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_UNCOMPLETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.user.username
-      } set ANNOUNCE_UNCOMPLETE setting to ${value
-        .toString()
-        .toLocaleUpperCase()}`;
+      } set ANNOUNCE_UNCOMPLETE setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
   }
 }
 
-async function commandSettingsAnnounceDelete(app: BotApplication, interaction) {
+async function commandSettingsAnnounceDelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_DELETE = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_DELETE = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_DELETE mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_DELETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.user.username
-      } set ANNOUNCE_DELETE setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_DELETE setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
@@ -1811,33 +1824,33 @@ async function commandSettingsAnnounceDelete(app: BotApplication, interaction) {
 
 async function commandSettingsAnnounceUndelete(
   app: BotApplication,
-  interaction
+  interaction: ChatInputCommandInteraction
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
-    settings.ANNOUNCE_UNDELETE = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    settings.ANNOUNCE_UNDELETE = value ?? false;
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
-      content: `Paramètre ANNOUNCE_UNDELETE mis à jour sur ${value
+      content: `Paramètre ANNOUNCE_UNDELETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
       ephemeral: true,
     });
     const loggerMsg = `User ${interaction.member
-      } set ANNOUNCE_UNDELETE setting to ${value.toString().toLocaleUpperCase()}`;
+      } set ANNOUNCE_UNDELETE setting to ${(value ?? false).toString().toLocaleUpperCase()}`;
     app.logger.info(loggerMsg);
   } catch (error) {
     app.logger.error(error);
   }
 }
 
-async function commandSettingsPublicName(app: BotApplication, interaction) {
-  const value = interaction.options.getString('value');
+async function commandSettingsPublicName(app: BotApplication, interaction: ChatInputCommandInteraction) {
+  const value = interaction.options.getString('value') || '';
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
     settings.PUBLIC_NAME = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
       content: `Paramètre PUBLIC_NAME mis à jour sur ${value}!`,
       ephemeral: true,
@@ -1850,12 +1863,12 @@ async function commandSettingsPublicName(app: BotApplication, interaction) {
   }
 }
 
-async function commandSettingsPublicAvatar(app: BotApplication, interaction) {
-  const value = interaction.options.getString('value');
+async function commandSettingsPublicAvatar(app: BotApplication, interaction: ChatInputCommandInteraction) {
+  const value = interaction.options.getString('value') || '';
   try {
-    const settings = await api.getUserSettings(interaction.user.id);
+    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
     settings.PUBLIC_AVATAR = value;
-    await api.setUserSettings(interaction.user.id, settings);
+    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
       content: `Paramètre PUBLIC_AVATAR mis à jour sur ${value}!`,
       ephemeral: true,
@@ -1868,18 +1881,18 @@ async function commandSettingsPublicAvatar(app: BotApplication, interaction) {
   }
 }
 
-async function commandSettingsList(app: BotApplication, interaction) {
+async function commandSettingsList(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userName = app.client.users.cache.get(interaction.user.id).username;
   try {
     app.logger.info(
       `Liste des paramètres de ${helpers.formatUsername(userName)}`
     );
-    const settings = await api.getUserSettings(interaction.user.id);
+    const settings = await api.getUserSettings(Number(interaction.user.id));
     //TODO: format settings
     interaction.reply({
       content: `Paramètres de ${helpers.formatUsername(
         userName
-      )} : ${_formatSettings(settings)}`,
+      )} : ${_formatSettings(settings || {})}`,
       ephemeral: true,
     });
   } catch (error: any) {
@@ -1889,25 +1902,23 @@ async function commandSettingsList(app: BotApplication, interaction) {
   }
 }
 
-async function commandPlayerAdd(app: BotApplication, interaction) {
+async function commandPlayerAdd(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
   const userName = app.client.users.cache.get(userId).username;
-  const player = interaction.options.getUser('player') || false;
-  const questId = interaction.options.getString('id') || false;
+  const player = interaction.options.getUser('player', true)!;
+  const questId = interaction.options.getString('id', true)!;
   try {
     app.logger.info(
       `Ajout du joueur ${helpers.formatUsername(
-        player.userName
+        player.username
       )} à la quête ${questId} par ${helpers.formatUsername(userName)}`
     );
-    const quest = await api.addPlayerToQuest(channelId, questId, player.id);
+    const quest = await api.addPlayerToQuest(channelId, questId, Number(player.id));
     app.logger.debug(quest);
 
     interaction.reply({
-      content: `Joueur ${helpers.formatUsername(
-        player.username
-      )} ajouté à la quête ${questId}!`,
+      content: `Joueur ${helpers.formatUsername(player.username)} ajouté à la quête ${questId}!`,
       ephemeral: true,
     });
   } catch (error: any) {
@@ -1917,27 +1928,25 @@ async function commandPlayerAdd(app: BotApplication, interaction) {
   }
 }
 
-async function commandPlayerRemove(app: BotApplication, interaction) {
+async function commandPlayerRemove(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
   const userName = app.client.users.cache.get(userId).username;
-  const player = interaction.options.getUser('player') || false;
-  const questId = interaction.options.getString('id') || false;
+  const player = interaction.options.getUser('player', true)!;
+  const questId = interaction.options.getString('id', true)!;
   try {
     app.logger.info(
       `Retrait du joueur ${helpers.formatUsername(
-        player.userName
+        player.username
       )} de la quête ${questId} par ${helpers.formatUsername(userName)}`
     );
     const quest = await api.removePlayerFromQuest(
       channelId,
       questId,
-      player.id
+      Number(player.id)
     );
     interaction.reply({
-      content: `Joueur ${helpers.formatUsername(
-        player.username
-      )} retiré de la quête ${questId}!`,
+      content: `Joueur ${helpers.formatUsername(player.username)} retiré de la quête ${questId}!`,
       ephemeral: true,
     });
   } catch (error: any) {
@@ -1947,12 +1956,12 @@ async function commandPlayerRemove(app: BotApplication, interaction) {
   }
 }
 
-const commandTagAdd = async (app: BotApplication, interaction) => {
+const commandTagAdd = async (app: BotApplication, interaction: ChatInputCommandInteraction) => {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
   const userName = app.client.users.cache.get(userId).username;
-  const tag = interaction.options.getString('tag') || false;
-  const questId = interaction.options.getString('id') || false;
+  const tag = interaction.options.getString('tag', true)!;
+  const questId = interaction.options.getString('id', true)!;
   try {
     app.logger.info(
       `Ajout du tag ${tag} à la quête ${questId} par ${helpers.formatUsername(
@@ -1971,12 +1980,12 @@ const commandTagAdd = async (app: BotApplication, interaction) => {
   }
 };
 
-const commandTagRemove = async (app: BotApplication, interaction) => {
+const commandTagRemove = async (app: BotApplication, interaction: ChatInputCommandInteraction) => {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
   const userName = app.client.users.cache.get(userId).username;
-  const tag = interaction.options.getString('tag') || false;
-  const questId = interaction.options.getString('id') || false;
+  const tag = interaction.options.getString('tag', true)!;
+  const questId = interaction.options.getString('id', true)!;
   try {
     app.logger.info(
       `Retrait du tag ${tag} de la quête ${questId} par ${helpers.formatUsername(
@@ -1996,19 +2005,19 @@ const commandTagRemove = async (app: BotApplication, interaction) => {
   }
 };
 
-const commandTagList = async (app: BotApplication, interaction) => {
+const commandTagList = async (app: BotApplication, interaction: ChatInputCommandInteraction) => {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
   const userName = app.client.users.cache.get(userId).username;
-  const questId = interaction.options.getString('id') || false;
+  const questId = interaction.options.getString('id', true)!;
   try {
     app.logger.info(
       `Liste des tags de la quête ${questId} par ${helpers.formatUsername(
         userName
       )}`
     );
-    const quest = await api.getQuest(channelId, questId);
-    const tags = quest.tags;
+    const quest = await api.getChannelQuestById(channelId, questId);
+    const tags = (quest as any)?.tags ?? [];
     app.logger.debug(tags);
     interaction.reply({
       content: `Tags de la quête ${questId} : ${tags.join(', ')}`,
@@ -2025,7 +2034,7 @@ const commandTagList = async (app: BotApplication, interaction) => {
 
 module.exports = {
   data: commands,
-  async execute(app: BotApplication, interaction) {
+  async execute(app: BotApplication, interaction: ChatInputCommandInteraction) {
     const subcommand = interaction.options.getSubcommand();
     const commandgroup = interaction.options.getSubcommandGroup();
     app.logger.debug(
@@ -2133,10 +2142,10 @@ module.exports = {
         return;
     }
   },
-  async autocomplete(app: BotApplication, interaction) {
+  async autocomplete(app: BotApplication, interaction: AutocompleteInteraction) {
     const focusedOption = interaction.options.getFocused(true);
     const subcommand = interaction.options.getSubcommand();
-    let choices = [];
+    let choices: any[] = [];
     switch (focusedOption.name) {
       case 'id':
         if (subcommand === 'undelete') {

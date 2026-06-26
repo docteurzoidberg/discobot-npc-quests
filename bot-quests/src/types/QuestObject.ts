@@ -1,14 +1,3 @@
-export interface QuestObject {
-  id: string;
-  title: string;
-  description: string;
-  createdBy: string;
-  dateCreated: Date;
-  dateUpdated?: Date;
-  dateDeleted?: Date;
-  dateCompleted?: Date;
-  players: string[];
-  give: string;
-  image: string;
-  icon: string;
-}
+// Re-export the shared QuestObject interface so existing imports keep working.
+// Central source of truth lives in ../../shared-types/QuestObject
+export type { QuestObject } from '@shared/QuestObject';
