@@ -129,6 +129,14 @@ describe('Quests API', () => {
     await expect(client.getQuest(channelId, 'ZZNOPE')).rejects.toThrow('Quest not found');
   });
 
+  test('GET /quests/:channelId/:questId returns 400 for an invalid channelId', async () => {
+    await expect(client.getQuest('not-numeric', 'AA')).rejects.toThrow('Failed to get quest: 400');
+  });
+
+  test('DELETE /quests/:channelId/:questId returns 404 for a missing quest', async () => {
+    await expect(client.deleteQuest(channelId, 'ZZNOPE')).rejects.toThrow('Failed to delete quest: 404');
+  });
+
   test('Lifecycle: start, complete, uncomplete, delete, undelete', async () => {
     const created = await client.createQuest(channelId, {
       id: 'lifecycle-quest-id',

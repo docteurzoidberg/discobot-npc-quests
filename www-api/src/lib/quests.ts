@@ -1,6 +1,7 @@
 import { QuestObject } from "@shared/QuestObject";
 import dotenv from "dotenv";
 import fs from "fs";
+import { ValidationError, NotFoundError } from "./errors";
 
 dotenv.config({
   path: "../../.env" + (process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""),
@@ -16,17 +17,17 @@ const _checkQuest = (quest: QuestObject): void => {
 const _checkTag = (tag: string): void => {
   //tag should be a string
   if (typeof tag !== "string") {
-    throw new Error(`tag is not a string: ${tag}`);
+    throw new ValidationError(`tag is not a string: ${tag}`);
   }
 
   //tag length should be between 1 and 20 chars
   if (tag.length > 20 || tag.length < 1) {
-    throw new Error(`tag length invalid: ${tag}`);
+    throw new ValidationError(`tag length invalid: ${tag}`);
   }
 
   //check for invalid characters
   if (!tag.match(/^[a-zA-Z0-9]+$/)) {
-    throw new Error(`tag contains invalid characters: ${tag}`);
+    throw new ValidationError(`tag contains invalid characters: ${tag}`);
   }
 };
 
@@ -36,38 +37,38 @@ const _checkChannelDatabase = (db: { quests: QuestObject[] }): void => {
 };
 
 const _checkChannelId = (channelId: string): void => {
-  if (!channelId) throw new Error("No channelId provided");
+  if (!channelId) throw new ValidationError("No channelId provided");
   if (!channelId.match(/^[0-9]+$/))
-    throw new Error("Invalid channelId provided: " + channelId);
+    throw new ValidationError("Invalid channelId provided: " + channelId);
 };
 
 const _checkQuestId = (questId: string): void => {
-  if (!questId) throw new Error("No questId provided");
+  if (!questId) throw new ValidationError("No questId provided");
   //quest id is a 2 or more char string
   if (!questId.match(/^[a-zA-Z0-9]{2,}$/))
-    throw new Error("Invalid questId provided");
+    throw new ValidationError("Invalid questId provided");
 };
 
 const _checkUserId = (userId: string): void => {
-  if (!userId) throw new Error("No userId provided");
+  if (!userId) throw new ValidationError("No userId provided");
   //quest id is a 2 or more char string
   if (!userId.match(/^[a-zA-Z0-9]{2,}$/))
-    throw new Error("Invalid userId provided");
+    throw new ValidationError("Invalid userId provided");
 };
 
 // Validate quest object using flat createdBy/dateCreated
 const _checkQuestObject = (questObject: any): void => {
-  if (!questObject) throw new Error("No questObject provided");
-  if (!questObject.id) throw new Error("No questObject.id provided");
-  if (!questObject.title) throw new Error("No questObject.title provided");
+  if (!questObject) throw new ValidationError("No questObject provided");
+  if (!questObject.id) throw new ValidationError("No questObject.id provided");
+  if (!questObject.title) throw new ValidationError("No questObject.title provided");
   if (!questObject.description)
-    throw new Error("No questObject.description provided");
+    throw new ValidationError("No questObject.description provided");
   if (questObject.createdBy === undefined || questObject.createdBy === null)
-    throw new Error("No questObject.createdBy provided");
+    throw new ValidationError("No questObject.createdBy provided");
   if (!Array.isArray(questObject.players) || !questObject.players.every((player: any) => player.id)) {
-    throw new Error("Invalid questObject.players structure");
+    throw new ValidationError("Invalid questObject.players structure");
   }
-  if (!questObject.icon) throw new Error("No questObject.icon provided");
+  if (!questObject.icon) throw new ValidationError("No questObject.icon provided");
 };
 
 // Identity functions now (legacy support removed)
@@ -75,8 +76,8 @@ const _normalizeQuest = <T extends QuestObject | (QuestObject & any)>(quest: T):
 const _normalizeQuestList = (list: QuestObject[]): QuestObject[] => list;
 
 const _checkTagObject = (tagObject: { tag: string }): void => {
-  if (!tagObject) throw new Error("No tagObject provided");
-  if (!tagObject.tag) throw new Error("No tagObject.tag provided");
+  if (!tagObject) throw new ValidationError("No tagObject provided");
+  if (!tagObject.tag) throw new ValidationError("No tagObject.tag provided");
   _checkTag(tagObject.tag);
 };
 
@@ -175,7 +176,7 @@ async function addPlayerToQuest(channelId: string, questId: string, userId: numb
   const quest = db.quests.find(
     (a) => a.id.toLowerCase() === questId.toLowerCase()
   );
-  if (!quest) throw new Error(`Quest ${questId} not found`);
+  if (!quest) throw new NotFoundError(`Quest ${questId} not found`);
   if (!quest.players) quest.players = [];
   if (quest.players.some(player => player.id === userId))
     throw new Error(`User ${userId} already in quest ${questId}`);
@@ -193,7 +194,7 @@ async function removePlayerFromQuest(channelId: string, questId: string, userId:
   const quest = db.quests.find(
     (a) => a.id.toLowerCase() === questId.toLowerCase()
   );
-  if (!quest) throw new Error(`Quest ${questId} not found`);
+  if (!quest) throw new NotFoundError(`Quest ${questId} not found`);
   if (!quest.players) quest.players = [];
   if (!quest.players.some(player => player.id === userId))
     throw new Error(`User ${userId} not in quest ${questId}`);
@@ -278,7 +279,7 @@ async function updateChannelQuest(channelId: string, questId: string, questObjec
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (foundIndex === -1) {
-    throw new Error(`Error updating quests: ${questId} not found`);
+    throw new NotFoundError(`Error updating quests: ${questId} not found`);
   }
 
   const previous: any = db.quests[foundIndex];
@@ -305,7 +306,7 @@ async function startChannelQuest(channelId: string, questId: string, userId: num
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   if (quest.startedBy) {
@@ -332,7 +333,7 @@ async function stopChannelQuest(channelId: string, questId: string, userId: numb
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   if (!quest.startedBy) {
@@ -356,7 +357,7 @@ async function completeChannelQuest(channelId: string, questId: string, userId: 
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   quest.dateCompleted = new Date().toISOString();
@@ -375,7 +376,7 @@ async function deleteChannelQuest(channelId: string, questId: string): Promise<Q
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   quest.dateDeleted = new Date().toISOString();
@@ -396,7 +397,7 @@ async function addTagToChannelQuest(channelId: string, questId: string, tagObjec
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   if (!quest.tags) {
@@ -425,7 +426,7 @@ async function removeTagFromChannelQuest(channelId: string, questId: string, tag
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   if (!quest.tags) {
@@ -449,7 +450,7 @@ async function undeleteChannelQuest(channelId: string, questId: string): Promise
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
   quest.dateDeleted = null;
 
@@ -466,7 +467,7 @@ export async function uncompleteChannelQuest(channelId: string, questId: string)
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (!quest) {
-    throw new Error(`Quest ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
   quest.dateCompleted = null;

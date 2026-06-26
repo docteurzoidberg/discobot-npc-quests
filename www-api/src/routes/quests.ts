@@ -106,35 +106,22 @@ router.get('/:channelId', getChannelQuestsHandler);
 router.put('/:channelId/:questId/start/:userId', startChannelQuestHandler);
 router.put('/:channelId/:questId/stop/:userId', stopChannelQuestHandler);
 router.put('/:channelId/:questId/complete/:userId', completeChannelQuestHandler);
+// Errors (invalid id -> 400, quest not found -> 404) bubble up to the central
+// errorHandler, which maps the error's statusCode to the response.
 router.put('/:channelId/:questId/uncomplete', async (req, res) => {
   const { channelId, questId } = req.params;
-  try {
-    const quest = await uncompleteChannelQuest(channelId, questId);
-    res.status(200).json(quest);
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(404).json({ error: errorMessage });
-  }
+  const quest = await uncompleteChannelQuest(channelId, questId);
+  res.status(200).json(quest);
 });
 router.delete('/:channelId/:questId', async (req, res) => {
   const { channelId, questId } = req.params;
-  try {
-    const quest = await deleteChannelQuest(channelId, questId);
-    res.status(200).json(quest);
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(404).json({ error: errorMessage });
-  }
+  const quest = await deleteChannelQuest(channelId, questId);
+  res.status(200).json(quest);
 });
 router.put('/:channelId/:questId/undelete', async (req, res) => {
   const { channelId, questId } = req.params;
-  try {
-    const quest = await undeleteChannelQuest(channelId, questId);
-    res.status(200).json(quest);
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    res.status(404).json({ error: errorMessage });
-  }
+  const quest = await undeleteChannelQuest(channelId, questId);
+  res.status(200).json(quest);
 });
 
 export default router;
