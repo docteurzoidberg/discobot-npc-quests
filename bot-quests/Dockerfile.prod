@@ -2,7 +2,7 @@
 ## Usage (from repo root):
 ##   docker build -f npc-quests/bot-quests/Dockerfile.prod -t your-image:tag .
 
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 ENV LANG=C.UTF-8 \
 	NODE_ENV=development \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -29,7 +29,7 @@ RUN pnpm install --frozen-lockfile && pnpm build
 # Prune dev dependencies to shrink final image
 RUN pnpm prune --prod
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 ENV LANG=C.UTF-8 \
 	NODE_ENV=production \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0

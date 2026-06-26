@@ -2,7 +2,7 @@
 ## Usage from repo root:
 ##   docker build -f npc-quests/www-api/Dockerfile.prod -t npc-quests-api:local .
 
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 ENV NODE_ENV=development \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
@@ -20,7 +20,7 @@ COPY npc-quests/www-api ./npc-quests/www-api
 WORKDIR /workspace/npc-quests/www-api
 RUN pnpm build
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 ENV NODE_ENV=production \
 	COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable && apk add --no-cache dumb-init

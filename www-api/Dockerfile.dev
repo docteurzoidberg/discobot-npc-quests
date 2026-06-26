@@ -2,7 +2,7 @@
 ## Build from repo root:
 ##   docker build -f npc-quests/www-api/Dockerfile.dev -t npc-quests-api:dev .
 
-FROM node:20-alpine
+FROM node:24-alpine
 
 ENV NODE_ENV=development \
 	LANG=C.UTF-8 \
