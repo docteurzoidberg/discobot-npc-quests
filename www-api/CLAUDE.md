@@ -1,0 +1,67 @@
+# www-api — CLAUDE.md
+
+## Rôle
+API REST Express (TypeScript). Source de vérité pour toutes les données du projet NPC Quests.
+Seul point d'accès aux données — le bot et le frontend passent exclusivement par cette API.
+
+## Stack
+- Node.js 24, TypeScript 6, Express 5, pnpm
+- Stockage actuel : JSON fichiers sur disque
+- Stockage cible : Prisma + SQLite (`prisma/schema.prisma`)
+- Tests : Jest + ts-jest + supertest
+
+## Structure
+```
+www-api/
+├── src/
+│   ├── index.ts              — Bootstrap Express, middlewares, routes
+│   ├── lib/
+│   │   ├── quests.ts         — Logique métier quêtes (accès données)
+│   │   └── users.ts          — Logique métier utilisateurs (accès données)
+│   ├── routes/
+│   │   ├── quests.ts         — Routes /quests
+│   │   ├── channels.ts       — Routes /channels
+│   │   └── users.ts          — Routes /users
+│   └── middlewares/
+│       └── common.ts         — errorHandler, noIndexHandler, notFoundHandler
+├── test/
+│   ├── quests.e2e.test.ts    — Tests e2e quêtes (supertest)
+│   └── users.e2e.test.ts     — Tests e2e utilisateurs (supertest)
+├── scripts/
+│   └── migrateProjectBotData.ts  — Migration données JSON legacy
+├── prisma/                   — À CRÉER (migration en cours)
+│   └── schema.prisma
+└── prompts.md                — Guide routes/payloads API
+```
+
+## Commandes
+```bash
+pnpm install
+pnpm start          # dev (ts-node)
+pnpm test           # 7 tests e2e — doivent rester verts
+pnpm build          # compile vers dist/
+```
+
+## Import des types partagés
+```typescript
+import { QuestObject } from '@shared/QuestObject';
+import { User, UserSettings } from '@shared/User';
+```
+L'alias `@shared/*` pointe vers `../shared-types/*` (tsconfig paths + jest moduleNameMapper).
+
+## Migration Prisma (TODO)
+1. `pnpm add @prisma/client && pnpm add -D prisma`
+2. `npx prisma init --datasource-provider sqlite`
+3. Définir les modèles dans `prisma/schema.prisma` (Quest, Player, Tag, User)
+4. Réécrire `src/lib/quests.ts` — remplacer `fs` par `PrismaClient`
+5. Réécrire `src/lib/users.ts` — remplacer `fs` par `PrismaClient`
+6. Script `scripts/migrateToSqlite.ts` — importer les JSON existants
+7. Adapter les tests e2e (DB in-memory `:memory:` pour les tests)
+8. Mettre à jour `Dockerfile.prod` : `prisma generate` + `prisma migrate deploy` au démarrage
+
+## Conventions
+- Tous les `userId` sont des `number`
+- Toutes les dates sont des ISO strings
+- Soft delete via `dateDeleted` (undelete supporté)
+- Les IDs de quêtes sont générés alphabétiquement (ex: `AA`, `AB`, ...) — logique dans `_generateID()`
+- Pas de secrets dans le code
