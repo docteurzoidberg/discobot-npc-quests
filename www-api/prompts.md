@@ -34,6 +34,10 @@ Quests
   - GET /quests/:channelId
   - If none found, returns 404 `{ "error": "No quests found" }` (api-client maps that to an empty array)
 
+- Update quest
+  - PUT /quests/:channelId/:questId
+  - Body: `{ "quest": Partial<QuestObject> }` (the bot sends the full fetched quest)
+
 - Delete (soft)
   - DELETE /quests/:channelId/:questId
 
@@ -52,6 +56,29 @@ Quest actions
 
 - Uncomplete quest
   - PUT /quests/:channelId/:questId/uncomplete
+
+Players
+- Add player to quest
+  - PUT /quests/:channelId/:questId/addplayer/:userId
+
+- Remove player from quest
+  - DELETE /quests/:channelId/:questId/removeplayer/:userId
+
+Tags
+- Add tag to quest
+  - POST /quests/:channelId/:questId/tag
+  - Body: `{ "tag": string }` (1-20 chars, a-zA-Z0-9 only; stored lowercased)
+
+- Remove tag from quest
+  - DELETE /quests/:channelId/:questId/tag
+  - Body: `{ "tag": string }`
+
+Daily reset
+- Reset daily quests across all channels
+  - POST /quests/reset
+
+- Reset daily quests in a channel
+  - POST /quests/:channelId/reset
 
 Channels
 - List all channel ids
@@ -83,17 +110,6 @@ Users
 - Delete a single setting
   - DELETE /users/:userId/settings/:key
   - 200 `{ key, deleted: true, previousValue }` | 404 `{ "error": "Setting not found" }`
-
-⚠️ Exposed by the client / used by the bot, but NOT currently wired as routes
-The lib functions exist in `src/lib/quests.ts`, but no route binds them yet — calling
-these via `NpcQuestsApiClient` currently 404s. To re-enable, register the routes:
-- Update quest        — PUT /quests/:channelId/:questId        body `{ "quest": Partial<QuestObject> }`  → `updateChannelQuest`
-- Add player          — PUT /quests/:channelId/:questId/addplayer/:userId                                 → `addPlayerToQuest`
-- Remove player       — DELETE /quests/:channelId/:questId/removeplayer/:userId                            → `removePlayerFromQuest`
-- Add tag             — POST /quests/:channelId/:questId/tag    body `{ "tag": string }` (1-20, a-zA-Z0-9) → `addTagToChannelQuest`
-- Remove tag          — DELETE /quests/:channelId/:questId/tag  body `{ "tag": string }`                   → `removeTagFromChannelQuest`
-- Reset daily (all)   — POST /quests/reset                                                                 → `resetDailyQuests`
-- Reset daily (chan.) — POST /quests/:channelId/reset                                                      → `resetChannelDailyQuests`
 
 Notes
 - The `NpcQuestsApiClient` mirrors these endpoints. Prefer using it for tests and integrations instead of hand-rolled fetch calls.

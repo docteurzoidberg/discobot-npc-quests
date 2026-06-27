@@ -1,6 +1,13 @@
 import express, { Response } from 'express';
 import { QuestCreateInput, QuestObject, ErrorResponse } from 'npc-quests-shared-types';
-import { getChannelQuestById, addChannelQuest, getChannelQuests, startChannelQuest, stopChannelQuest, completeChannelQuest, uncompleteChannelQuest, deleteChannelQuest, undeleteChannelQuest } from '../lib/quests';
+import {
+  getChannelQuestById, addChannelQuest, getChannelQuests, updateChannelQuest,
+  startChannelQuest, stopChannelQuest, completeChannelQuest, uncompleteChannelQuest,
+  deleteChannelQuest, undeleteChannelQuest,
+  addPlayerToQuest, removePlayerFromQuest,
+  addTagToChannelQuest, removeTagFromChannelQuest,
+  resetDailyQuests, resetChannelDailyQuests,
+} from '../lib/quests';
 import { RequestWithLogger } from '../types/express';
 
 const router = express.Router();
@@ -75,12 +82,73 @@ const completeChannelQuestHandler = async (req: RequestWithLogger, res: Response
   res.json(quest);
 };
 
+const updateChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  const { channelId, questId } = req.params;
+  req.logger?.info('updateChannelQuest', { channelId, questId });
+  // The client wraps the payload as { quest }.
+  const { quest } = req.body as { quest: QuestObject };
+  const updated = await updateChannelQuest(channelId, questId, quest);
+  res.json(updated);
+};
+
+const addPlayerHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  const { channelId, questId, userId } = req.params;
+  req.logger?.info('addPlayerToQuest', { channelId, questId, userId });
+  const quest = await addPlayerToQuest(channelId, questId, Number(userId));
+  res.json(quest);
+};
+
+const removePlayerHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  const { channelId, questId, userId } = req.params;
+  req.logger?.info('removePlayerFromQuest', { channelId, questId, userId });
+  const quest = await removePlayerFromQuest(channelId, questId, Number(userId));
+  res.json(quest);
+};
+
+const addTagHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  const { channelId, questId } = req.params;
+  const { tag } = req.body as { tag: string };
+  req.logger?.info('addTagToChannelQuest', { channelId, questId, tag });
+  const quest = await addTagToChannelQuest(channelId, questId, { tag });
+  res.json(quest);
+};
+
+const removeTagHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  const { channelId, questId } = req.params;
+  const { tag } = req.body as { tag: string };
+  req.logger?.info('removeTagFromChannelQuest', { channelId, questId, tag });
+  const quest = await removeTagFromChannelQuest(channelId, questId, { tag });
+  res.json(quest);
+};
+
+const resetDailyQuestsHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  req.logger?.info('resetDailyQuests');
+  const quests = await resetDailyQuests();
+  res.json(quests);
+};
+
+const resetChannelDailyQuestsHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
+  const { channelId } = req.params;
+  req.logger?.info('resetChannelDailyQuests', { channelId });
+  const quests = await resetChannelDailyQuests(channelId);
+  res.json(quests);
+};
+
+// `/reset` must be registered before the generic `/:channelId` POST, otherwise
+// Express would match it with channelId = "reset".
+router.post('/reset', resetDailyQuestsHandler);
+router.post('/:channelId/reset', resetChannelDailyQuestsHandler);
 router.post('/:channelId', addChannelQuestHandler);
 router.get('/:channelId/:questId', getChannelQuestByIdHandler);
 router.get('/:channelId', getChannelQuestsHandler);
+router.put('/:channelId/:questId', updateChannelQuestHandler);
 router.put('/:channelId/:questId/start/:userId', startChannelQuestHandler);
 router.put('/:channelId/:questId/stop/:userId', stopChannelQuestHandler);
 router.put('/:channelId/:questId/complete/:userId', completeChannelQuestHandler);
+router.put('/:channelId/:questId/addplayer/:userId', addPlayerHandler);
+router.delete('/:channelId/:questId/removeplayer/:userId', removePlayerHandler);
+router.post('/:channelId/:questId/tag', addTagHandler);
+router.delete('/:channelId/:questId/tag', removeTagHandler);
 // Errors (invalid id -> 400, quest not found -> 404) bubble up to the central
 // errorHandler, which maps the error's statusCode to the response.
 router.put('/:channelId/:questId/uncomplete', async (req: RequestWithLogger, res: Response) => {

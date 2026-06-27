@@ -38,5 +38,4 @@ npc-quests/
 - Prisma + SQLite (target for www-api)
 
 ## Known issues (to fix on agent-codec)
-- www-api: several lib functions (update / addPlayer / removePlayer / addTag / removeTag / reset) and their `NpcQuestsApiClient` methods have no wired route yet — calling them 404s. See `www-api/prompts.md` for the expected routes.
 - www-api `src/lib/quests.ts` / `users.ts`: still file-based JSON; to be rewritten on the Prisma migration.
