@@ -8,7 +8,7 @@ Discord bot that uses the internal WWW-API via the shared api-client.
 - pnpm start (dev) or build and run with Docker
 
 ## Types and client
-- Import shared types from `@shared/*`
+- Import shared types from the `npc-quests-shared-types` package (`import { QuestObject } from 'npc-quests-shared-types'`)
 - Use `NpcQuestsApiClient` for API calls
 
 ## Commands (examples)
