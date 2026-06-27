@@ -48,6 +48,9 @@ importers:
       jest:
         specifier: ^29.7.0
         version: 29.7.0(@types/node@24.13.2)(ts-node@10.9.2(@types/node@24.13.2)(typescript@6.0.3))
+      npc-quests-shared-types:
+        specifier: link:../shared-types
+        version: link:../shared-types
       prettier:
         specifier: ^2.8.7
         version: 2.8.8

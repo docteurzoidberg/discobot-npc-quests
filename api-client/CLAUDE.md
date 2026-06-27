@@ -58,5 +58,5 @@ pnpm test           # tests
 ```
 
 ## Types
-Tous les types viennent de `@shared/QuestObject` et `@shared/User`.
-Le `tsconfig.json` configure l'alias `@shared/*` → `../shared-types/*`.
+Tous les types viennent du package `npc-quests-shared-types` (`link:../shared-types`, devDep),
+importés par leur nom : `import { QuestObject, User } from 'npc-quests-shared-types'`.

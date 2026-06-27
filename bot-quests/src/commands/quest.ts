@@ -1,8 +1,7 @@
 import BotApplication, { helpers } from 'drz-ts-botapplication';
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, AutocompleteInteraction, CacheType, Channel, User as DiscordUser } from 'discord.js';
 import { NpcQuestsApiClient } from 'npc-quests-api-client';
-import type { QuestObject } from '@shared/QuestObject';
-import type { UserSettings } from '@shared/User';
+import type { QuestObject, UserSettings } from 'npc-quests-shared-types';
 
 const API_URL = process.env.API_URL || '';
 const apiClient = new NpcQuestsApiClient({ baseUrl: API_URL });

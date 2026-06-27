@@ -1,11 +1,10 @@
-// Auto-contenu volontairement (voir note dans QuestObject.ts) : `id` est un
-// number, équivalent structurel de l'alias UserId de `ids.ts`.
+import type { UserId } from './ids';
 
 export interface UserSettings {
   [key: string]: unknown;
 }
 
 export interface User {
-  id: number;
+  id: UserId;
   settings: UserSettings;
 }

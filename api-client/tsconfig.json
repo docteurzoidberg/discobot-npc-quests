@@ -10,10 +10,7 @@
     "skipLibCheck": true,
     "rootDir": "../",
     "ignoreDeprecations": "6.0",
-    "baseUrl": "./",
-    "paths": {
-      "@shared/*": ["../shared-types/*"]
-    }
+    "baseUrl": "./"
   },
   "include": ["src/**/*", "test/**/*"],
   "exclude": ["node_modules", "dist"]

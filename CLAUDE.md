@@ -22,7 +22,7 @@ Librairie externe liée localement :
 - `userId` est toujours un `number` (Discord snowflake casté)
 - Toutes les dates sont des ISO strings
 - Les quêtes supportent la suppression douce via `dateDeleted` (undelete possible)
-- Les types partagés viennent de `shared-types/` et s'importent via l'alias `@shared/*`
+- Les types partagés viennent du package `npc-quests-shared-types` (dossier `shared-types/`, `link:`) — importés par leur nom : `from 'npc-quests-shared-types'`
 - Pas de secrets dans le code — tokens, clés API uniquement dans `.env.*` (non commités)
 
 ## Stack

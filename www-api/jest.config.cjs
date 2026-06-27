@@ -7,7 +7,8 @@ module.exports = {
     }],
   },
   moduleNameMapper: {
-    '^@shared/(.*)$': '<rootDir>/../shared-types/$1',
+    // Résout le package vers sa source : les tests tournent sans build préalable.
+    '^npc-quests-shared-types$': '<rootDir>/../shared-types/index.ts',
   },
   verbose: false,
 };

@@ -21,7 +21,7 @@ bot-quests/
 │   ├── lib/
 │   │   └── openai-dall-e.ts  — Génération d'images via DALL-E (optionnel)
 │   └── types/
-│       └── QuestObject.ts    — Types locaux (à préférer ceux de @shared/* si possible)
+│       └── QuestObject.ts    — Re-export depuis npc-quests-shared-types
 └── test/
     └── lib/
         └── discobot-helpers.test.ts
@@ -30,7 +30,7 @@ bot-quests/
 ## Commandes
 ```bash
 pnpm install
-pnpm build          # compile (déclenche prebuild: api-client + drz-ts-botapplication)
+pnpm build          # compile (déclenche prebuild: shared-types + api-client)
 pnpm start          # lance le bot compilé
 pnpm register       # enregistre les slash commands sur Discord
 pnpm resetdaily     # reset les quêtes daily manuellement
@@ -66,12 +66,12 @@ USE_DALLE=false
 ## Règles
 - Ne jamais accéder aux données directement — tout passe par `NpcQuestsApiClient`
 - `userId` est toujours un `number`
-- Importer les types depuis `@shared/*` (`../shared-types/`)
-- Le `prebuild` reconstruit automatiquement `api-client` et `drz-ts-botapplication`
+- Importer les types depuis le package `npc-quests-shared-types`
+- Le `prebuild` reconstruit automatiquement `shared-types`, `api-client` et `drz-ts-botapplication`
 
 ## Import types partagés
 ```typescript
-import { QuestObject } from '@shared/QuestObject';
+import { QuestObject } from 'npc-quests-shared-types';
 ```
 
 ## Utilisation du client API

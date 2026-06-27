@@ -1,7 +1,9 @@
-import type { QuestObject, QuestCreateInput, QuestUpdateInput } from '@shared/QuestObject';
-import type { User, UserSettings } from '@shared/User';
-import type { ChannelId, QuestId, UserId } from '@shared/ids';
-import type { DeleteSettingResult, UserSettingEntry } from '@shared/api';
+import type {
+  QuestObject, QuestCreateInput, QuestUpdateInput,
+  User, UserSettings,
+  ChannelId, QuestId, UserId,
+  DeleteSettingResult, UserSettingEntry,
+} from 'npc-quests-shared-types';
 
 export interface ApiClientOptions {
   baseUrl: string; // e.g. http://localhost:5000

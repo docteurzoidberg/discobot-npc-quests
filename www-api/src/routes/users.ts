@@ -1,6 +1,5 @@
 import express, { Response } from 'express';
-import { UserSettings } from '@shared/User';
-import { ErrorResponse, UserSettingEntry, DeleteSettingResult } from '@shared/api';
+import { UserSettings, ErrorResponse, UserSettingEntry, DeleteSettingResult } from 'npc-quests-shared-types';
 import { getUserIds, getUsers, getUserSettings, setUserSettings, getUserSetting, setUserSetting, deleteUserSetting } from '../lib/users';
 import { RequestWithLogger } from '../types/express';
 

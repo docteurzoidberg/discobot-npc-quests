@@ -51,6 +51,9 @@ importers:
       '@types/node':
         specifier: ^24.13.2
         version: 24.13.2
+      npc-quests-shared-types:
+        specifier: link:../shared-types
+        version: link:../shared-types
       prettier:
         specifier: ^2.8.7
         version: 2.8.8

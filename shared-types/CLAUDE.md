@@ -1,79 +1,73 @@
 # shared-types — CLAUDE.md
 
 ## Rôle
-Interfaces TypeScript partagées entre tous les sous-projets.
-Pas de code runtime — uniquement des types.
+Package interne `npc-quests-shared-types` : interfaces TypeScript partagées entre
+tous les sous-projets. Pas de code runtime — uniquement des types.
 
-## Types disponibles
+## Package, pas alias
+`shared-types` est un **vrai package** consommé via `node_modules`, comme
+`api-client` et `drz-ts-botapplication` :
+- Déclaré `link:../shared-types` en **devDependency** des consommateurs (types
+  only → aucun impact runtime, ignoré par les installs `--prod`).
+- Importé par son nom : `import { ... } from 'npc-quests-shared-types'`
+  (tout passe par le barrel `index.ts`).
+- Source en **`.ts` uniquement** ; le `dist/` (build `tsc`) est gitignoré.
+- Les fichiers **peuvent s'importer entre eux** (`QuestObject.ts` → `./ids`) :
+  comme le package se compile dans son propre projet et se consomme via
+  `node_modules`, il n'y a plus de contrainte `rootDir` côté bot-quests.
 
-### QuestObject (`@shared/QuestObject`)
+> Avant : alias `@shared/*` → source `.ts`. Les imports croisés cassaient le
+> `rootDir: ./src` de bot-quests (TS6059). La conversion en package a levé ça.
+
+## Build & ordre
+- `pnpm build` (dans shared-types) → `dist/` (déclarations + js, gitignoré).
+- Les consommateurs le buildent en **prebuild** avant leur propre compilation
+  (voir `prebuild` dans api-client / www-api / bot-quests).
+- Les tests Jest mappent `npc-quests-shared-types` → `index.ts` (source), donc
+  ils tournent sans build préalable.
+
+## Types disponibles (tous via `npc-quests-shared-types`)
+
+### Quêtes
 ```typescript
+interface QuestPlayer { id: number }        // = UserId
 interface QuestObject {
-  id: string;           // généré alphabétiquement (AA, AB, ...)
-  title: string;
-  description: string;
-  icon: string;
-  dateCreated?: string;       // ISO string
-  dateUpdated?: string;       // ISO string
-  dateStarted?: string | null;
-  dateCompleted?: string | null;
-  dateDeleted?: string | null; // soft delete
-  createdBy?: number | null;   // Discord userId
-  startedBy?: number | null;
-  completedBy?: number | null;
-  players: { id: number }[];
-  private?: boolean;
-  daily?: boolean;
-  repeat?: boolean;
-  tags?: string[];
-  give?: string;
-  image?: string;
+  id: string;                 // QuestId, généré alphabétiquement (AA, AB, ...)
+  title: string; description: string; icon: string;
+  dateCreated?: string; dateUpdated?: string;     // ISO strings
+  dateStarted?: string | null; dateCompleted?: string | null;
+  dateDeleted?: string | null;                    // soft delete
+  createdBy?: number | null; startedBy?: number | null; completedBy?: number | null;
+  players: QuestPlayer[];
+  private?: boolean; daily?: boolean; repeat?: boolean;
+  tags?: string[]; give?: string; image?: string;
 }
 ```
-
-### User + UserSettings (`@shared/User`)
-```typescript
-interface UserSettings { [key: string]: unknown }
-interface User {
-  id: number;           // Discord userId
-  settings: UserSettings;
-}
-```
-
-## Import
-```typescript
-import { QuestObject } from '@shared/QuestObject';
-import { User, UserSettings } from '@shared/User';
-```
-L'alias `@shared/*` est configuré dans chaque `tsconfig.json` → `../shared-types/*`.
-
-## Règles
-- `userId` est toujours un `number`
-- Toutes les dates sont des ISO strings
-- Soft delete via `dateDeleted` (null = actif, string ISO = supprimé)
-- **Les fichiers shared-types ne s'importent PAS entre eux** : un import croisé
-  (ex: `QuestObject.ts` → `@shared/ids`) tire un second fichier hors du
-  `rootDir: ./src` de `bot-quests` et casse son build (TS6059). Chaque fichier
-  reste auto-contenu ; les alias d'`ids.ts` s'emploient côté consommateurs.
-
-## Autres types (`@shared/QuestObject`, `@shared/ids`, `@shared/api`)
-
-### Quêtes (`@shared/QuestObject`)
-- `QuestPlayer` — `{ id: number }` (joueur sur une quête)
 - `QuestCreateInput` — payload de création (`id` requis, voir note dans le fichier)
 - `QuestUpdateInput` — `Partial<QuestObject>` (PUT partiel)
 - `ChannelQuestsDb` — `{ quests: QuestObject[] }` (en mémoire / transit)
 - `ChannelQuestsFile` — forme persistée sur disque (`version`, `lastUpdated` ISO, `quests`)
 
-### Identifiants (`@shared/ids`) — alias sémantiques
+### Utilisateurs
+```typescript
+interface UserSettings { [key: string]: unknown }
+interface User { id: number; settings: UserSettings }   // id = UserId
+```
+
+### Identifiants (`ids.ts`) — alias sémantiques
 - `Snowflake` / `ChannelId` (string), `UserId` (number), `QuestId` (string)
 
-### Réponses API (`@shared/api`)
+### Réponses API (`api.ts`)
 - `ErrorResponse` — `{ error: string }`
 - `UserSettingEntry` — `{ key: string; value: unknown }`
 - `DeleteSettingResult` — `{ key, deleted, previousValue? }`
 
-> **`.ts` uniquement** — aucun artefact `.js` / `.d.ts` n'est commité ni généré.
-> Tous les consommateurs résolvent `@shared/*` vers la source `.ts` (alias
-> `paths` dans chaque `tsconfig.json` + `moduleNameMapper` Jest) ; les imports de
-> types sont erasés à la compilation, donc rien n'est requis au runtime.
+## Import
+```typescript
+import { QuestObject, User, UserSettings, ChannelId } from 'npc-quests-shared-types';
+```
+
+## Règles
+- `userId` est toujours un `number`
+- Toutes les dates sont des ISO strings
+- Soft delete via `dateDeleted` (null = actif, string ISO = supprimé)

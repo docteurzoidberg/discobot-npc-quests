@@ -8,4 +8,8 @@ module.exports = {
       },
     }],
   },
+  moduleNameMapper: {
+    // Résout le package vers sa source : les tests tournent sans build préalable.
+    '^npc-quests-shared-types$': '<rootDir>/../shared-types/index.ts',
+  },
 };

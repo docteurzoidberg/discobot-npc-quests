@@ -1,4 +1,4 @@
-import { QuestObject, ChannelQuestsDb, ChannelQuestsFile } from "@shared/QuestObject";
+import { QuestObject, ChannelQuestsDb, ChannelQuestsFile } from "npc-quests-shared-types";
 import dotenv from "dotenv";
 import fs from "fs";
 import { ValidationError, NotFoundError } from "./errors";

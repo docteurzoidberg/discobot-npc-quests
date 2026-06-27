@@ -1,16 +1,12 @@
-// NB: ce fichier reste volontairement auto-contenu (pas d'import d'autres
-// modules @shared) : les imports croisés entre fichiers shared-types cassent le
-// `rootDir: ./src` de bot-quests (TS6059). Les alias d'ids (UserId, QuestId…)
-// vivent dans `ids.ts` et s'emploient côté consommateurs (api-client). Ici on
-// garde number/string, structurellement identiques à ces alias.
+import type { UserId, QuestId } from './ids';
 
 /** Un joueur inscrit sur une quête. */
 export interface QuestPlayer {
-  id: number;
+  id: UserId;
 }
 
 export interface QuestObject {
-  id: string;
+  id: QuestId;
   title: string;
   description: string;
   icon: string;
@@ -19,9 +15,9 @@ export interface QuestObject {
   dateStarted?: string | null;
   dateCompleted?: string | null;
   dateDeleted?: string | null;
-  createdBy?: number | null;
-  startedBy?: number | null;
-  completedBy?: number | null;
+  createdBy?: UserId | null;
+  startedBy?: UserId | null;
+  completedBy?: UserId | null;
   players: QuestPlayer[];
   private?: boolean;  // private quests aren't listed by other players
   daily?: boolean;    // quest resets daily
@@ -38,11 +34,11 @@ export interface QuestObject {
  * la route POST /quests/:channelId n'a pas été assouplie.
  */
 export interface QuestCreateInput {
-  id: string;
+  id: QuestId;
   title: string;
   description: string;
   icon: string;
-  createdBy: number;
+  createdBy: UserId;
   players: QuestPlayer[];
   dateCreated?: string;
   give?: string;

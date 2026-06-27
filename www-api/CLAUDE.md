@@ -53,10 +53,9 @@ pnpm build          # compile vers dist/ (tsc -p tsconfig.build.json, exclut tes
 
 ## Import des types partagés
 ```typescript
-import { QuestObject } from '@shared/QuestObject';
-import { User, UserSettings } from '@shared/User';
+import { QuestObject, User, UserSettings } from 'npc-quests-shared-types';
 ```
-L'alias `@shared/*` pointe vers `../shared-types/*` (tsconfig paths + jest moduleNameMapper).
+Package `npc-quests-shared-types` (`link:../shared-types`, devDep) ; tests Jest mappés vers la source via `moduleNameMapper`.
 
 ## Migration Prisma (TODO)
 1. `pnpm add @prisma/client && pnpm add -D prisma`

@@ -25,11 +25,13 @@
     "supertest": "^7.2.2",
     "ts-jest": "^29.4.11",
     "ts-node": "^10.9.2",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "npc-quests-shared-types": "link:../shared-types"
   },
   "scripts": {
     "start": "ts-node src/index.ts",
     "dev": "pnpm start",
+    "prebuild": "cd ../shared-types && pnpm install && pnpm run build; cd - >/dev/null",
     "build": "tsc -p tsconfig.build.json",
     "start:prod": "node dist/www-api/src/index.js",
     "docker:build": "cd .. && docker build -f www-api/Dockerfile.prod -t npc-quests-api:test .",

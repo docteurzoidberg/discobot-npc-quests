@@ -1,5 +1,6 @@
-## Build with the npc-quests/ directory as build context (path alias @shared resolves
-## because shared-types is copied next to www-api).
+## Build with the npc-quests/ directory as build context.
+## shared-types est un package interne (types only) consommé via link:../shared-types ;
+## on le copie et le builde avant www-api pour que le link résolve.
 ## Usage from npc-quests/:
 ##   docker build -f www-api/Dockerfile.prod -t npc-quests-api:local .
 
@@ -10,17 +11,16 @@ ENV NODE_ENV=development \
 RUN corepack enable
 WORKDIR /workspace
 
-# Copy only needed sources (shared types + service)
-COPY www-api/package.json www-api/pnpm-lock.yaml ./www-api/
-WORKDIR /workspace/www-api
-RUN pnpm install --frozen-lockfile
-
-# Now copy sources (shared types + rest of service)
-WORKDIR /workspace
+# Build the internal types package first (link: target for www-api)
 COPY shared-types ./shared-types
+WORKDIR /workspace/shared-types
+RUN pnpm install --frozen-lockfile && pnpm build
+
+# Install & build the service (the link: to ../shared-types now resolves)
+WORKDIR /workspace
 COPY www-api ./www-api
 WORKDIR /workspace/www-api
-RUN pnpm build
+RUN pnpm install --frozen-lockfile && pnpm build
 
 FROM node:24-alpine AS runner
 ENV NODE_ENV=production \

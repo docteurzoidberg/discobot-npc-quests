@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import { QuestCreateInput } from '@shared/QuestObject';
+import { QuestCreateInput } from 'npc-quests-shared-types';
 import { getChannelQuestById, addChannelQuest, getChannelQuests, startChannelQuest, stopChannelQuest, completeChannelQuest, uncompleteChannelQuest, deleteChannelQuest, undeleteChannelQuest } from '../lib/quests';
 
 const router = express.Router();

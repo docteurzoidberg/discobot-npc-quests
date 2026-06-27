@@ -23,6 +23,10 @@ COPY shared-types ./npc-quests/shared-types
 COPY api-client ./npc-quests/api-client
 COPY bot-quests ./npc-quests/bot-quests
 
+# Build the internal types package first (link: target for api-client & bot)
+WORKDIR /workspace/npc-quests/shared-types
+RUN pnpm install --frozen-lockfile && pnpm build
+
 # Build the internal client package (api-client) from source
 WORKDIR /workspace/npc-quests/api-client
 RUN pnpm install --frozen-lockfile && pnpm build
