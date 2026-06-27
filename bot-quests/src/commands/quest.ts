@@ -1106,7 +1106,7 @@ async function commandUpdate(app: BotApplication, interaction: ChatInputCommandI
 
     if (isPrivate != null) quest.private = isPrivate;
     if (daily != null) quest.daily = daily;
-    if (repeat != null) (quest as any).repeat = repeat;
+    if (repeat != null) quest.repeat = repeat;
 
     const updatedQuest = await api.updateChannelQuest(channelId, id!, quest);
     app.logger.debug(updatedQuest);
@@ -1277,7 +1277,7 @@ async function commandStart(app: BotApplication, interaction: ChatInputCommandIn
     const startedQuest = await api.startChannelQuest(channelId, questId, Number(userId));
     app.logger.debug(startedQuest);
 
-    const isPrivate = (quest as any).private || (userSettings as any)?.ANNOUNCE_COMPLETE === false;
+    const isPrivate = quest.private || userSettings?.ANNOUNCE_COMPLETE === false;
     if (isPrivate) {
       //private -> reponse en privé
       interaction.reply({
@@ -1354,7 +1354,7 @@ async function commandStop(app: BotApplication, interaction: ChatInputCommandInt
     const stoppedQuest = await api.stopChannelQuest(channelId, questId, Number(userId));
     app.logger.debug(stoppedQuest);
 
-    const isPrivate = (quest as any).private || (userSettings as any)?.ANNOUNCE_STOP === false;
+    const isPrivate = quest.private || userSettings?.ANNOUNCE_STOP === false;
     if (isPrivate) {
       //private -> reponse en privé
       interaction.reply({
@@ -1411,8 +1411,8 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
     }
 
     //deja completée et pas répétable
-    if ((quest as any).dateCompleted && !(quest as any).repeat) {
-      const canCompleteMsg = (quest as any).daily ? "(aujourd'hui)" : '';
+    if (quest.dateCompleted && !quest.repeat) {
+      const canCompleteMsg = quest.daily ? "(aujourd'hui)" : '';
       interaction.reply({
         content: `Quête [${questId}] déjà terminée ${canCompleteMsg}!`,
         ephemeral: true,
@@ -1425,7 +1425,7 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
 
     //private or no annouce = reply to user. else to channel
 
-    const isPrivate = (quest as any).private || (userSettings as any)?.ANNOUNCE_COMPLETE === false;
+    const isPrivate = quest.private || userSettings?.ANNOUNCE_COMPLETE === false;
     if (isPrivate) {
       //private -> reponse en privé
       interaction.reply({
@@ -1534,7 +1534,7 @@ async function autocompleteGetAllQuestIds(app: BotApplication, interaction: Auto
   const quests = await api.getChannelQuests((interaction.channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
+    return getTime(b.dateCreated) - getTime(a.dateCreated);
   });
   return quests.map((quest) => _formatAutocompleteQuest(quest));
 }
@@ -1547,7 +1547,7 @@ async function autocompleteGetStartableQuestIds(
   const quests = await api.getChannelQuests(channel.id);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
+    return getTime(b.dateCreated) - getTime(a.dateCreated);
   });
   return quests
     .filter((quest) =>
@@ -1564,7 +1564,7 @@ async function autocompleteGetStoppableQuestIds(
   const quests = await api.getChannelQuests((interaction.channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
+    return getTime(b.dateCreated) - getTime(a.dateCreated);
   });
   return quests
     .filter((quest) =>
@@ -1582,7 +1582,7 @@ async function autocompleteGetDeletableQuestIds(
   const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b): number => {
-    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
+    return getTime(b.dateCreated) - getTime(a.dateCreated);
   });
   return quests
     .filter(
@@ -1599,7 +1599,7 @@ async function autocompleteGetDeletedQuestIds(
   const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
+    return getTime(b.dateCreated) - getTime(a.dateCreated);
   });
   return quests
     .filter((quest) => quest.dateDeleted)
@@ -1614,7 +1614,7 @@ async function autocompleteGetCompletableQuestIds(
   const quests = await api.getChannelQuests((channel as any)?.id ?? interaction.channelId);
   //sort by most recent first
   quests.sort((a, b) => {
-    return getTime((b as any).dateCreated) - getTime((a as any).dateCreated);
+    return getTime(b.dateCreated) - getTime(a.dateCreated);
   });
 
   //function to check if daily quest is obsolete (more than 1 day old)
@@ -1681,7 +1681,7 @@ async function autocompleteGetAllChannelsWithQuests(
 async function commandSettingsAnnounceCreate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_CREATE = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1701,7 +1701,7 @@ async function commandSettingsAnnounceCreate(app: BotApplication, interaction: C
 async function commandSettingsAnnounceUpdate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_UPDATE = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1724,7 +1724,7 @@ async function commandSettingsAnnounceComplete(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_COMPLETE = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1747,7 +1747,7 @@ async function commandSettingsAnnounceStart(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_START = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1770,7 +1770,7 @@ async function commandSettingsAnnounceStop(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_STOP = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1794,7 +1794,7 @@ async function commandSettingsAnnounceUncomplete(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_UNCOMPLETE = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1814,7 +1814,7 @@ async function commandSettingsAnnounceUncomplete(
 async function commandSettingsAnnounceDelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_DELETE = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1837,7 +1837,7 @@ async function commandSettingsAnnounceUndelete(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.ANNOUNCE_UNDELETE = value ?? false;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1857,7 +1857,7 @@ async function commandSettingsAnnounceUndelete(
 async function commandSettingsPublicName(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getString('value') || '';
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.PUBLIC_NAME = value;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -1875,7 +1875,7 @@ async function commandSettingsPublicName(app: BotApplication, interaction: ChatI
 async function commandSettingsPublicAvatar(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getString('value') || '';
   try {
-    const settings = (await api.getUserSettings(Number(interaction.user.id))) as any;
+    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
     settings.PUBLIC_AVATAR = value;
     await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
     interaction.reply({
@@ -2026,7 +2026,7 @@ const commandTagList = async (app: BotApplication, interaction: ChatInputCommand
       )}`
     );
     const quest = await api.getChannelQuestById(channelId, questId);
-    const tags = (quest as any)?.tags ?? [];
+    const tags = quest?.tags ?? [];
     app.logger.debug(tags);
     interaction.reply({
       content: `Tags de la quête ${questId} : ${tags.join(', ')}`,
@@ -2154,7 +2154,7 @@ module.exports = {
   async autocomplete(app: BotApplication, interaction: AutocompleteInteraction) {
     const focusedOption = interaction.options.getFocused(true);
     const subcommand = interaction.options.getSubcommand();
-    let choices: any[] = [];
+    let choices: QuestIdChoice[] = [];
     switch (focusedOption.name) {
       case 'id':
         if (subcommand === 'undelete') {
@@ -2176,7 +2176,7 @@ module.exports = {
       default:
         break;
     }
-    const filtered = choices.filter((choice: any) => {
+    const filtered = choices.filter((choice) => {
       //return only choices that name property contains the value. case insensitive
       return (
         choice.name.toLowerCase().indexOf(focusedOption.value.toLowerCase()) >
