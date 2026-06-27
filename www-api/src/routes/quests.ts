@@ -1,103 +1,77 @@
-import express, { Request, Response } from 'express';
-import { QuestCreateInput } from 'npc-quests-shared-types';
+import express, { Response } from 'express';
+import { QuestCreateInput, QuestObject, ErrorResponse } from 'npc-quests-shared-types';
 import { getChannelQuestById, addChannelQuest, getChannelQuests, startChannelQuest, stopChannelQuest, completeChannelQuest, uncompleteChannelQuest, deleteChannelQuest, undeleteChannelQuest } from '../lib/quests';
+import { RequestWithLogger } from '../types/express';
 
 const router = express.Router();
 
-const getChannelQuestByIdHandler = async (req: Request, res: Response): Promise<void> => {
+const notFound = (res: Response, error = 'Quest not found'): void => {
+  const body: ErrorResponse = { error };
+  res.status(404).json(body);
+};
+
+const getChannelQuestByIdHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId } = req.params;
+  req.logger?.info('getChannelQuestById', { channelId, questId });
   const quest = await getChannelQuestById(channelId, questId);
   if (!quest) {
-    res.status(404).send('Quest not found');
+    notFound(res);
     return;
   }
   res.json(quest);
 };
 
-const addChannelQuestHandler = async (req: Request, res: Response): Promise<void> => {
+const addChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId } = req.params;
-  const { id, title, description, createdBy, dateCreated, players, give, image, icon } = req.body as Partial<QuestCreateInput>;
+  const body = req.body as Partial<QuestCreateInput>;
+  req.logger?.info('addChannelQuest', { channelId });
 
-  // Validate required fields up-front so a malformed body returns 400 instead of
-  // throwing deeper in the lib (which would surface as a 500 / unhandled error).
-  if (!id) {
-    res.status(400).send('Missing id');
-    return;
-  }
-  if (!title) {
-    res.status(400).send('Missing title');
-    return;
-  }
-  if (!description) {
-    res.status(400).send('Missing description');
-    return;
-  }
-  if (createdBy === undefined || createdBy === null) {
-    res.status(400).send('Missing createdBy');
-    return;
-  }
-  if (!Array.isArray(players) || !players.every((player: any) => player && player.id !== undefined && player.id !== null)) {
-    res.status(400).send('Invalid players');
-    return;
-  }
-  if (!icon) {
-    res.status(400).send('Missing icon');
-    return;
-  }
-
+  // Field validation lives in the lib (_checkQuestObject), which throws
+  // ValidationError -> 400 via the central errorHandler. Here we only normalize
+  // numeric ids and default the creation date; an array guard on players avoids
+  // a TypeError before the lib gets a chance to reject a malformed body.
   const questObject = {
-    id,
-    title,
-    description,
-    createdBy: Number(createdBy),
-    dateCreated: dateCreated ? new Date(dateCreated).toISOString() : new Date().toISOString(),
-    players: players.map((player: { id: string | number }) => ({ id: Number(player.id) })),
-    give,
-    image,
-    icon,
-  } as any;
+    ...body,
+    createdBy: body.createdBy != null ? Number(body.createdBy) : body.createdBy,
+    dateCreated: body.dateCreated ? new Date(body.dateCreated).toISOString() : new Date().toISOString(),
+    players: Array.isArray(body.players)
+      ? body.players.map((player) => ({ id: Number(player.id) }))
+      : body.players,
+  } as QuestObject;
 
   const quest = await addChannelQuest(channelId, questObject);
   res.json(quest);
 };
 
-const getChannelQuestsHandler = async (req: Request, res: Response): Promise<void> => {
+const getChannelQuestsHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId } = req.params;
+  req.logger?.info('getChannelQuests', { channelId });
   const quests = await getChannelQuests(channelId);
   if (!quests || quests.length === 0) {
-    res.status(404).send('No quests found');
+    notFound(res, 'No quests found');
     return;
   }
   res.json(quests);
 };
 
-const startChannelQuestHandler = async (req: Request, res: Response): Promise<void> => {
+const startChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
+  req.logger?.info('startChannelQuest', { channelId, questId, userId });
   const quest = await startChannelQuest(channelId, questId, Number(userId));
-  if (!quest) {
-    res.status(404).send('Quest not found');
-    return;
-  }
   res.json(quest);
 };
 
-const stopChannelQuestHandler = async (req: Request, res: Response): Promise<void> => {
+const stopChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
+  req.logger?.info('stopChannelQuest', { channelId, questId, userId });
   const quest = await stopChannelQuest(channelId, questId, Number(userId));
-  if (!quest) {
-    res.status(404).send('Quest not found');
-    return;
-  }
   res.json(quest);
 };
 
-const completeChannelQuestHandler = async (req: Request, res: Response): Promise<void> => {
+const completeChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
+  req.logger?.info('completeChannelQuest', { channelId, questId, userId });
   const quest = await completeChannelQuest(channelId, questId, Number(userId));
-  if (!quest) {
-    res.status(404).send('Quest not found');
-    return;
-  }
   res.json(quest);
 };
 
@@ -109,18 +83,21 @@ router.put('/:channelId/:questId/stop/:userId', stopChannelQuestHandler);
 router.put('/:channelId/:questId/complete/:userId', completeChannelQuestHandler);
 // Errors (invalid id -> 400, quest not found -> 404) bubble up to the central
 // errorHandler, which maps the error's statusCode to the response.
-router.put('/:channelId/:questId/uncomplete', async (req, res) => {
+router.put('/:channelId/:questId/uncomplete', async (req: RequestWithLogger, res: Response) => {
   const { channelId, questId } = req.params;
+  req.logger?.info('uncompleteChannelQuest', { channelId, questId });
   const quest = await uncompleteChannelQuest(channelId, questId);
   res.status(200).json(quest);
 });
-router.delete('/:channelId/:questId', async (req, res) => {
+router.delete('/:channelId/:questId', async (req: RequestWithLogger, res: Response) => {
   const { channelId, questId } = req.params;
+  req.logger?.info('deleteChannelQuest', { channelId, questId });
   const quest = await deleteChannelQuest(channelId, questId);
   res.status(200).json(quest);
 });
-router.put('/:channelId/:questId/undelete', async (req, res) => {
+router.put('/:channelId/:questId/undelete', async (req: RequestWithLogger, res: Response) => {
   const { channelId, questId } = req.params;
+  req.logger?.info('undeleteChannelQuest', { channelId, questId });
   const quest = await undeleteChannelQuest(channelId, questId);
   res.status(200).json(quest);
 });

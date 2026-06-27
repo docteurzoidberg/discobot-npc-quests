@@ -7,6 +7,7 @@ import morgan from 'morgan';
 import signale from 'signale';
 
 import * as middlewares from './middlewares/common';
+import { Logger } from './types/express';
 import quests from './routes/quests';
 import channels from './routes/channels';
 import users from './routes/users';
@@ -51,7 +52,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
 app.use((req, res, next) => {
-  req.logger = logger as any;
+  req.logger = logger as Logger;
   next();
 });
 

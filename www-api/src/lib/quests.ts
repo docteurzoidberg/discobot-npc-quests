@@ -1,13 +1,10 @@
 import { QuestObject, ChannelQuestsDb, ChannelQuestsFile } from "npc-quests-shared-types";
-import dotenv from "dotenv";
 import fs from "fs";
 import { ValidationError, NotFoundError } from "./errors";
 
-dotenv.config({
-  path: "../../.env" + (process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""),
-});
-
-const databasePath: string = process.env.DATA_PATH || "./data";
+// Resolve the data path lazily so it honors DATA_PATH even when this module is
+// imported before the env is loaded (dotenv runs once in index.ts).
+const dataPath = (): string => process.env.DATA_PATH || "./data";
 
 const _checkQuest = (quest: QuestObject): void => {
   if (!quest) throw new Error("No quest found");
@@ -51,7 +48,7 @@ const _checkQuestId = (questId: string): void => {
 
 const _checkUserId = (userId: string): void => {
   if (!userId) throw new ValidationError("No userId provided");
-  //quest id is a 2 or more char string
+  //user id is a 2 or more char string
   if (!userId.match(/^[a-zA-Z0-9]{2,}$/))
     throw new ValidationError("Invalid userId provided");
 };
@@ -71,14 +68,18 @@ const _checkQuestObject = (questObject: any): void => {
   if (!questObject.icon) throw new ValidationError("No questObject.icon provided");
 };
 
-// Identity functions now (legacy support removed)
-const _normalizeQuest = <T extends QuestObject | (QuestObject & any)>(quest: T): T => quest;
-const _normalizeQuestList = (list: QuestObject[]): QuestObject[] => list;
-
 const _checkTagObject = (tagObject: { tag: string }): void => {
   if (!tagObject) throw new ValidationError("No tagObject provided");
   if (!tagObject.tag) throw new ValidationError("No tagObject.tag provided");
   _checkTag(tagObject.tag);
+};
+
+// Locate a quest by id (case-insensitive) or throw a 404. Centralizes the
+// load-then-find-or-throw pattern shared by every mutating operation.
+const _findQuestOrThrow = (db: ChannelQuestsDb, questId: string): QuestObject => {
+  const quest = db.quests.find((q) => q.id.toLowerCase() === questId.toLowerCase());
+  if (!quest) throw new NotFoundError(`Quest ${questId} not found`);
+  return quest;
 };
 
 function _generateID(index: number): string {
@@ -127,7 +128,7 @@ async function _getNextUnusedGlobalQuestId() {
 }
 
 async function getChannelsIds() {
-  const channelFiles = fs.readdirSync(`${databasePath}/quests`);
+  const channelFiles = fs.readdirSync(`${dataPath()}/quests`);
   const channelIds = channelFiles.map((file) => file.replace(".json", ""));
   //filter valid channel ids
   return channelIds.filter((channelId) => channelId.match(/^[0-9]+$/));
@@ -135,7 +136,7 @@ async function getChannelsIds() {
 
 async function _loadChannelDatabase(channelId: string): Promise<ChannelQuestsDb> {
   _checkChannelId(channelId);
-  const databaseFile = `${databasePath}/quests/${channelId}.json`;
+  const databaseFile = `${dataPath()}/quests/${channelId}.json`;
   if (!fs.existsSync(databaseFile)) {
     await _saveChannelDatabase(channelId, { quests: [] });
   }
@@ -151,7 +152,7 @@ async function _loadChannelDatabase(channelId: string): Promise<ChannelQuestsDb>
 }
 
 async function _saveChannelDatabase(channelId: string, db: ChannelQuestsDb): Promise<void> {
-  const databaseFile = `${databasePath}/quests/${channelId}.json`;
+  const databaseFile = `${dataPath()}/quests/${channelId}.json`;
   const newdb: ChannelQuestsFile = {
     version: 1,
     lastUpdated: new Date().toISOString(),
@@ -173,16 +174,13 @@ async function addPlayerToQuest(channelId: string, questId: string, userId: numb
   _checkUserId(userId.toString());
   const db = await _loadChannelDatabase(channelId);
   _checkChannelDatabase(db);
-  const quest = db.quests.find(
-    (a) => a.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) throw new NotFoundError(`Quest ${questId} not found`);
+  const quest = _findQuestOrThrow(db, questId);
   if (!quest.players) quest.players = [];
   if (quest.players.some(player => player.id === userId))
     throw new Error(`User ${userId} already in quest ${questId}`);
   quest.players.push({ id: userId });
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function removePlayerFromQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
@@ -191,16 +189,13 @@ async function removePlayerFromQuest(channelId: string, questId: string, userId:
   _checkUserId(userId.toString());
   const db = await _loadChannelDatabase(channelId);
   _checkChannelDatabase(db);
-  const quest = db.quests.find(
-    (a) => a.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) throw new NotFoundError(`Quest ${questId} not found`);
+  const quest = _findQuestOrThrow(db, questId);
   if (!quest.players) quest.players = [];
   if (!quest.players.some(player => player.id === userId))
     throw new Error(`User ${userId} not in quest ${questId}`);
   quest.players = quest.players.filter((player) => player.id !== userId);
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function getChannelQuestById(channelId: string, questId: string): Promise<QuestObject | undefined> {
@@ -208,8 +203,7 @@ async function getChannelQuestById(channelId: string, questId: string): Promise<
   _checkQuestId(questId);
   const db = await _loadChannelDatabase(channelId);
   _checkChannelDatabase(db);
-  const quest = db.quests.find((a) => a.id.toLowerCase() === questId.toLowerCase());
-  return quest ? _normalizeQuest(quest) : undefined;
+  return db.quests.find((a) => a.id.toLowerCase() === questId.toLowerCase());
 }
 
 async function getChannelPlayerQuests(channelId: string, userId: number): Promise<QuestObject[]> {
@@ -217,21 +211,21 @@ async function getChannelPlayerQuests(channelId: string, userId: number): Promis
   _checkUserId(userId.toString());
   const db = await _loadChannelDatabase(channelId);
   _checkChannelDatabase(db);
-  return _normalizeQuestList(db.quests.filter((a) => a.players.some(player => player.id === userId)));
+  return db.quests.filter((a) => a.players.some(player => player.id === userId));
 }
 
 async function getChannelQuests(channelId: string): Promise<QuestObject[]> {
   _checkChannelId(channelId);
   const db = await _loadChannelDatabase(channelId);
   _checkChannelDatabase(db);
-  return _normalizeQuestList(db.quests);
+  return db.quests;
 }
 
 async function getChannelPublicQuests(channelId: string): Promise<QuestObject[]> {
   _checkChannelId(channelId);
   const db = await _loadChannelDatabase(channelId);
   _checkChannelDatabase(db);
-  return _normalizeQuestList(db.quests.filter((a) => !a.private));
+  return db.quests.filter((a) => !a.private);
 }
 
 async function addChannelQuest(channelId: string, questObject: QuestObject): Promise<QuestObject> {
@@ -240,13 +234,13 @@ async function addChannelQuest(channelId: string, questObject: QuestObject): Pro
 
   const newId = await _getNextUnusedGlobalQuestId();
   const nowIso = new Date().toISOString();
-  const newQuest: QuestObject & any = {
+  const newQuest: QuestObject = {
     id: newId,
     title: questObject.title,
     description: questObject.description,
     createdBy: questObject.createdBy,
     dateCreated: nowIso,
-    players: questObject.players.map((player: any) => ({ id: player.id })),
+    players: questObject.players.map((player) => ({ id: player.id })),
     give: questObject.give,
     image: questObject.image,
     icon: questObject.icon,
@@ -266,7 +260,7 @@ async function addChannelQuest(channelId: string, questObject: QuestObject): Pro
 
   db.quests.push(newQuest);
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(newQuest);
+  return newQuest;
 }
 
 async function updateChannelQuest(channelId: string, questId: string, questObject: QuestObject): Promise<QuestObject> {
@@ -279,21 +273,21 @@ async function updateChannelQuest(channelId: string, questId: string, questObjec
     (element) => element.id.toLowerCase() === questId.toLowerCase()
   );
   if (foundIndex === -1) {
-    throw new NotFoundError(`Error updating quests: ${questId} not found`);
+    throw new NotFoundError(`Quest ${questId} not found`);
   }
 
-  const previous: any = db.quests[foundIndex];
-  const updatedQuest: QuestObject & any = {
+  const previous = db.quests[foundIndex];
+  const updatedQuest: QuestObject = {
     ...previous,
     ...questObject,
-    dateCreated: previous.dateCreated || questObject.dateCreated || previous.dateCreated,
-    createdBy: previous.createdBy ?? questObject.createdBy ?? previous.createdBy,
+    dateCreated: previous.dateCreated ?? questObject.dateCreated,
+    createdBy: previous.createdBy ?? questObject.createdBy,
     dateUpdated: new Date().toISOString(),
   };
 
   db.quests[foundIndex] = updatedQuest;
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(updatedQuest);
+  return updatedQuest;
 }
 
 async function startChannelQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
@@ -302,12 +296,7 @@ async function startChannelQuest(channelId: string, questId: string, userId: num
   _checkUserId(userId.toString());
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
 
   if (quest.startedBy) {
     throw new Error(`Quest ${questId} is already started by user ${quest.startedBy}`);
@@ -316,11 +305,7 @@ async function startChannelQuest(channelId: string, questId: string, userId: num
   quest.dateStarted = new Date().toISOString();
 
   await _saveChannelDatabase(channelId, db);
-
-  return _normalizeQuest({
-    ...quest,
-    startedBy: quest.startedBy !== null ? quest.startedBy : null,
-  });
+  return quest;
 }
 
 async function stopChannelQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
@@ -329,12 +314,7 @@ async function stopChannelQuest(channelId: string, questId: string, userId: numb
   _checkUserId(userId.toString());
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
 
   if (!quest.startedBy) {
     throw new Error(`Quest ${questId} is not started`);
@@ -344,7 +324,7 @@ async function stopChannelQuest(channelId: string, questId: string, userId: numb
   quest.dateStarted = null;
 
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function completeChannelQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
@@ -353,18 +333,13 @@ async function completeChannelQuest(channelId: string, questId: string, userId: 
   _checkUserId(userId.toString());
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
 
   quest.dateCompleted = new Date().toISOString();
   quest.completedBy = userId;
 
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function deleteChannelQuest(channelId: string, questId: string): Promise<QuestObject> {
@@ -372,19 +347,13 @@ async function deleteChannelQuest(channelId: string, questId: string): Promise<Q
   _checkQuestId(questId);
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
-
-  quest.dateDeleted = new Date().toISOString();
+  const quest = _findQuestOrThrow(db, questId);
 
   // Soft delete: keep quest in list so it can be undeleted later
-  await _saveChannelDatabase(channelId, db);
+  quest.dateDeleted = new Date().toISOString();
 
-  return _normalizeQuest({ ...quest, dateDeleted: quest.dateDeleted });
+  await _saveChannelDatabase(channelId, db);
+  return quest;
 }
 
 async function addTagToChannelQuest(channelId: string, questId: string, tagObject: { tag: string }): Promise<QuestObject> {
@@ -393,12 +362,7 @@ async function addTagToChannelQuest(channelId: string, questId: string, tagObjec
   _checkTagObject(tagObject);
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
 
   if (!quest.tags) {
     quest.tags = [];
@@ -413,7 +377,7 @@ async function addTagToChannelQuest(channelId: string, questId: string, tagObjec
   quest.dateUpdated = new Date().toISOString();
 
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function removeTagFromChannelQuest(channelId: string, questId: string, tagObject: { tag: string }): Promise<QuestObject> {
@@ -422,12 +386,7 @@ async function removeTagFromChannelQuest(channelId: string, questId: string, tag
   _checkTagObject(tagObject);
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
 
   if (!quest.tags) {
     throw new Error(`No tags found in quest ${questId}`);
@@ -438,7 +397,7 @@ async function removeTagFromChannelQuest(channelId: string, questId: string, tag
   quest.dateUpdated = new Date().toISOString();
 
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function undeleteChannelQuest(channelId: string, questId: string): Promise<QuestObject> {
@@ -446,36 +405,25 @@ async function undeleteChannelQuest(channelId: string, questId: string): Promise
   _checkQuestId(questId);
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
   quest.dateDeleted = null;
 
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuest(quest);
+  return quest;
 }
 
-export async function uncompleteChannelQuest(channelId: string, questId: string): Promise<QuestObject> {
+async function uncompleteChannelQuest(channelId: string, questId: string): Promise<QuestObject> {
   _checkChannelId(channelId);
   _checkQuestId(questId);
 
   const db = await _loadChannelDatabase(channelId);
-  const quest = db.quests.find(
-    (element) => element.id.toLowerCase() === questId.toLowerCase()
-  );
-  if (!quest) {
-    throw new NotFoundError(`Quest ${questId} not found`);
-  }
+  const quest = _findQuestOrThrow(db, questId);
 
   quest.dateCompleted = null;
   quest.completedBy = null;
 
   await _saveChannelDatabase(channelId, db);
-
-  return _normalizeQuest(quest);
+  return quest;
 }
 
 async function resetDailyQuests() {
@@ -506,7 +454,7 @@ async function resetChannelDailyQuests(channelId: string): Promise<QuestObject[]
   });
 
   await _saveChannelDatabase(channelId, db);
-  return _normalizeQuestList(resetedQuests);
+  return resetedQuests;
 }
 
 export {
@@ -520,6 +468,7 @@ export {
   startChannelQuest,
   stopChannelQuest,
   completeChannelQuest,
+  uncompleteChannelQuest,
   deleteChannelQuest,
   undeleteChannelQuest,
   addTagToChannelQuest,

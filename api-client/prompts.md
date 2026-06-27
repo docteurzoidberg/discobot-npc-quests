@@ -3,7 +3,7 @@
 General
 - Use `NpcQuestsApiClient` for all API calls.
 - Provide `baseUrl` and optionally `fetchImpl` (Node.js).
-- Types come from `@shared/QuestObject` and `@shared/User`.
+- Types come from the `npc-quests-shared-types` package (`import { QuestObject, User } from 'npc-quests-shared-types'`).
 
 Examples
 - Instantiate client

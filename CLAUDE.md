@@ -82,7 +82,7 @@ Clé nécessaire pour l'API (`www-api/.env`) :
 - Un script de migration JSON → SQLite sera fourni (`www-api/scripts/migrateToSqlite.ts`)
 
 ## Points d'attention
-- `www-api/src/lib/quests.ts` : exports mixtes ES + `module.exports` en bas du fichier — à nettoyer lors de la migration Prisma
+- `www-api/src/lib/quests.ts` : un seul bloc d'export ES en bas du fichier (les ex-`module.exports` mixtes ont été nettoyés)
 - `tsconfig.json` : `rootDir` est `../` (monorepo) pour couvrir `shared-types/` hors du sous-projet
 - `ignoreDeprecations: "6.0"` présent partout — TypeScript 6, `baseUrl` déprécié mais fonctionnel
 

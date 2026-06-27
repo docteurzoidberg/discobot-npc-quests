@@ -1,7 +1,7 @@
 # Prompts for Bot-Quests
 
 ## General Guidelines
-- Use shared types from `@shared/QuestObject` and `@shared/User`.
+- Use shared types from the `npc-quests-shared-types` package (`import { QuestObject, User } from 'npc-quests-shared-types'`).
 - Use `NpcQuestsApiClient` to call the API.
 
 ## Commands (examples)

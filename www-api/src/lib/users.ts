@@ -1,54 +1,53 @@
 import fs from 'fs';
 import path from 'path';
+import type { User, UserSettings } from 'npc-quests-shared-types';
 
-const DATA_PATH = process.env.DATA_PATH || './data';
-const USERS_DIR = path.join(DATA_PATH, 'users');
-const LEGACY_USERS_FILE = path.join(DATA_PATH, 'users.json');
-
-interface UserSettings { [key: string]: unknown }
-export interface User { id: number; settings: UserSettings }
+// Resolve paths lazily so they honor DATA_PATH even when this module is imported
+// before the env is loaded (dotenv runs in index.ts).
+const dataPath = (): string => process.env.DATA_PATH || './data';
+const usersDir = (): string => path.join(dataPath(), 'users');
+const legacyUsersFile = (): string => path.join(dataPath(), 'users.json');
 
 let migrationDone = false;
 
-function ensureUsersDir(): void {
-  if (!fs.existsSync(USERS_DIR)) {
-    fs.mkdirSync(USERS_DIR, { recursive: true });
-  }
+async function ensureUsersDir(): Promise<void> {
+  await fs.promises.mkdir(usersDir(), { recursive: true });
 }
 
-function migrateLegacyIfNeeded(): void {
+async function migrateLegacyIfNeeded(): Promise<void> {
   if (migrationDone) return;
   migrationDone = true;
-  ensureUsersDir();
-  if (!fs.existsSync(LEGACY_USERS_FILE)) return;
+  await ensureUsersDir();
+  const legacyFile = legacyUsersFile();
+  if (!fs.existsSync(legacyFile)) return;
   try {
-    const raw = fs.readFileSync(LEGACY_USERS_FILE, 'utf-8');
+    const raw = await fs.promises.readFile(legacyFile, 'utf-8');
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       for (const entry of parsed) {
         if (!entry || typeof entry !== 'object') continue;
         const { id, settings } = entry as { id?: unknown; settings?: unknown };
         if (typeof id !== 'number') continue;
-        const userFile = path.join(USERS_DIR, `${id}.json`);
+        const userFile = path.join(usersDir(), `${id}.json`);
         if (!fs.existsSync(userFile)) {
           const userObj: User = { id, settings: (settings && typeof settings === 'object') ? settings as UserSettings : {} };
-          fs.writeFileSync(userFile, JSON.stringify(userObj, null, 2));
+          await fs.promises.writeFile(userFile, JSON.stringify(userObj, null, 2));
         }
       }
-      // Optionally keep legacy file as backup; could delete or rename
-      fs.renameSync(LEGACY_USERS_FILE, LEGACY_USERS_FILE + '.migrated');
+      // Keep legacy file as a backup rather than deleting it.
+      await fs.promises.rename(legacyFile, legacyFile + '.migrated');
     }
-  } catch (err) {
+  } catch {
     // silent fail to avoid crashing API startup
   }
 }
 
-function readUserFile(userId: number): User | null {
-  migrateLegacyIfNeeded();
-  const userFile = path.join(USERS_DIR, `${userId}.json`);
+async function readUserFile(userId: number): Promise<User | null> {
+  await migrateLegacyIfNeeded();
+  const userFile = path.join(usersDir(), `${userId}.json`);
   if (!fs.existsSync(userFile)) return null;
   try {
-    const raw = fs.readFileSync(userFile, 'utf-8');
+    const raw = await fs.promises.readFile(userFile, 'utf-8');
     const data = JSON.parse(raw);
     if (data && typeof data === 'object' && typeof data.id === 'number') {
       return { id: data.id, settings: data.settings && typeof data.settings === 'object' ? data.settings : {} };
@@ -59,16 +58,16 @@ function readUserFile(userId: number): User | null {
   return null;
 }
 
-function writeUserFile(user: User): void {
-  migrateLegacyIfNeeded();
-  const userFile = path.join(USERS_DIR, `${user.id}.json`);
-  fs.writeFileSync(userFile, JSON.stringify(user, null, 2));
+async function writeUserFile(user: User): Promise<void> {
+  await migrateLegacyIfNeeded();
+  const userFile = path.join(usersDir(), `${user.id}.json`);
+  await fs.promises.writeFile(userFile, JSON.stringify(user, null, 2));
 }
 
 export const getUserIds = async (): Promise<number[]> => {
-  migrateLegacyIfNeeded();
-  ensureUsersDir();
-  const files = fs.readdirSync(USERS_DIR).filter(f => f.endsWith('.json'));
+  await migrateLegacyIfNeeded();
+  await ensureUsersDir();
+  const files = (await fs.promises.readdir(usersDir())).filter(f => f.endsWith('.json'));
   return files
     .map(f => parseInt(f.replace('.json', ''), 10))
     .filter(id => !Number.isNaN(id));
@@ -76,20 +75,19 @@ export const getUserIds = async (): Promise<number[]> => {
 
 export const getUsers = async (): Promise<User[]> => {
   const ids = await getUserIds();
-  return ids
-    .map(id => readUserFile(id))
-    .filter((u): u is User => !!u);
+  const users = await Promise.all(ids.map(id => readUserFile(id)));
+  return users.filter((u): u is User => !!u);
 };
 
 export const getUserSettings = async (userId: number): Promise<UserSettings | null> => {
-  const user = readUserFile(userId);
+  const user = await readUserFile(userId);
   return user ? user.settings : null;
 };
 
 export const setUserSettings = async (userId: number, settings: UserSettings): Promise<UserSettings> => {
-  const user = readUserFile(userId) || { id: userId, settings: {} };
+  const user = (await readUserFile(userId)) || { id: userId, settings: {} };
   user.settings = settings;
-  writeUserFile(user);
+  await writeUserFile(user);
   return user.settings;
 };
 
@@ -101,18 +99,18 @@ export const getUserSetting = async (userId: number, key: string): Promise<unkno
 };
 
 export const setUserSetting = async (userId: number, key: string, value: unknown): Promise<unknown> => {
-  const user = readUserFile(userId) || { id: userId, settings: {} };
+  const user = (await readUserFile(userId)) || { id: userId, settings: {} };
   user.settings[key] = value;
-  writeUserFile(user);
+  await writeUserFile(user);
   return user.settings[key];
 };
 
 export const deleteUserSetting = async (userId: number, key: string): Promise<{ deleted: boolean; previousValue?: unknown }> => {
-  const user = readUserFile(userId);
+  const user = await readUserFile(userId);
   if (!user) return { deleted: false };
   if (!(key in user.settings)) return { deleted: false };
   const previousValue = user.settings[key];
   delete user.settings[key];
-  writeUserFile(user);
+  await writeUserFile(user);
   return { deleted: true, previousValue };
 };

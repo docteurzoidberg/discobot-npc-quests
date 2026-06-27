@@ -19,7 +19,8 @@ npc-quests/
 - `userId` is always a number (Discord snowflake cast to number).
 - All dates are ISO strings.
 - Quests support soft delete via `dateDeleted` (undelete supported).
-- Shared types live in `shared-types/` and are imported via `@shared/*` path alias.
+- Shared types live in `shared-types/`, published as the `npc-quests-shared-types` package and imported by name (`from 'npc-quests-shared-types'`).
+- API error responses use the shared `ErrorResponse` shape (`{ error }`, JSON).
 
 ## Current storage
 - www-api: JSON files on disk, one file per channelId under `data/quests/`.
@@ -30,16 +31,12 @@ npc-quests/
 - `agent-codec` — active work branch (Prisma migration + fixes)
 
 ## Stack
-- Node.js 24, TypeScript 5, pnpm
-- Express 4 (www-api)
+- Node.js 24, TypeScript 6, pnpm
+- Express 5 (www-api)
 - Discord.js 14 (bot-quests)
 - drz-ts-botapplication (local lib link) — wraps Discord.js client lifecycle
 - Prisma + SQLite (target for www-api)
 
 ## Known issues (to fix on agent-codec)
-- www-api/package.json: @types/jest + ts-jest in `dependencies` instead of `devDependencies`
-- www-api/package.json: typescript@4.9.5 (other packages on ^5.x)
-- www-api/package.json: @types/express@^5 while express@4 is installed
-- www-api/src/lib/quests.ts: mixed ES export + module.exports at bottom (legacy, to clean)
-- bot-quests/package.json: @tsconfig/node18 + @types/node@^18 on Node 24
-- bot-quests/package.json: jest/ts-jest missing from devDependencies despite tests present
+- www-api: several lib functions (update / addPlayer / removePlayer / addTag / removeTag / reset) and their `NpcQuestsApiClient` methods have no wired route yet — calling them 404s. See `www-api/prompts.md` for the expected routes.
+- www-api `src/lib/quests.ts` / `users.ts`: still file-based JSON; to be rewritten on the Prisma migration.

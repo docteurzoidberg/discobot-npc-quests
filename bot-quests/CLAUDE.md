@@ -19,13 +19,15 @@ bot-quests/
 │   ├── commands/
 │   │   └── quest.ts          — Commande /quest (create, start, stop, complete...)
 │   ├── lib/
-│   │   └── openai-dall-e.ts  — Génération d'images via DALL-E (optionnel)
+│   │   ├── openai-dall-e.ts  — Génération d'images via DALL-E (optionnel)
+│   │   └── tppt-api.ts       — Upload d'images vers tppt
 │   └── types/
-│       └── QuestObject.ts    — Re-export depuis npc-quests-shared-types
-└── test/
-    └── lib/
-        └── discobot-helpers.test.ts
+│       └── BotConfig.ts      — Config du bot
+└── (pas de suite de tests pour l'instant)
 ```
+
+> Les types de quêtes/users s'importent directement du package `npc-quests-shared-types`
+> (l'ancien shim `src/types/QuestObject.ts` a été supprimé).
 
 ## Commandes
 ```bash

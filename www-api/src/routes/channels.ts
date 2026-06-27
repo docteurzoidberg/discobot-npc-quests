@@ -4,9 +4,7 @@ import { RequestWithLogger } from '../types/express';
 
 const router = express.Router();
 
-type LoggerRequest = RequestWithLogger;
-
-const getChannelsWithQuests = async (req: LoggerRequest, res: Response): Promise<void> => {
+const getChannelsWithQuests = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { logger } = req;
   logger?.info('getChannelsWithQuests');
 
@@ -21,7 +19,7 @@ const getChannelsWithQuests = async (req: LoggerRequest, res: Response): Promise
   res.json(channelsWithQuests);
 };
 
-const getChannels = async (req: LoggerRequest, res: Response): Promise<void> => {
+const getChannels = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { logger } = req;
   logger?.info('getChannels');
   const channels = await getChannelsIds();

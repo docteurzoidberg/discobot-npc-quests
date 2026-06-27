@@ -26,6 +26,7 @@ www-api/
 │       └── common.ts         — errorHandler, noIndexHandler, notFoundHandler
 ├── test/
 │   ├── quests.e2e.test.ts    — Tests e2e quêtes (supertest)
+│   ├── channels.e2e.test.ts  — Tests e2e channels (supertest)
 │   └── users.e2e.test.ts     — Tests e2e utilisateurs (supertest)
 ├── scripts/
 │   └── migrateProjectBotData.ts  — Migration données JSON legacy
@@ -38,7 +39,7 @@ www-api/
 ```bash
 pnpm install
 pnpm start          # dev (ts-node)
-pnpm test           # 7 tests e2e — doivent rester verts
+pnpm test           # 16 tests e2e — doivent rester verts
 ```
 
 ## Vérification Docker
@@ -72,4 +73,6 @@ Package `npc-quests-shared-types` (`link:../shared-types`, devDep) ; tests Jest 
 - Toutes les dates sont des ISO strings
 - Soft delete via `dateDeleted` (undelete supporté)
 - Les IDs de quêtes sont générés alphabétiquement (ex: `AA`, `AB`, ...) — logique dans `_generateID()`
+- Réponses d'erreur en JSON `ErrorResponse` (`{ error }`) ; les erreurs typées (`ValidationError` → 400, `NotFoundError` → 404) remontent au `errorHandler` central
+- `dotenv` est chargé une seule fois (dans `index.ts`) ; les libs lisent `DATA_PATH` paresseusement
 - Pas de secrets dans le code
