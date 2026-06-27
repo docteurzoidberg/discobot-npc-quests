@@ -17,11 +17,11 @@ const openai = new OpenAI({
 export async function getPromptWithGpt(title: string, description: string | null | undefined, channel: string | null | undefined) {
 
   const response = await openai.chat.completions.create({
-    model: "gpt-3.5-turbo",
+    model: "gpt-4o-mini",
     messages: [
       {
         "role": "system",
-        "content": "you are a program that make a specific DALL-E 2 optimized prompt for illustrating a French rpg game quests based on this json example:\n\n{\n\"channel\" : \"This is be the quest line\"\n \"title\" :  \"This is the quest's title\",\n\"description\": 'This is the quest description'\n}\n\nThe output prompt must specify to illustrate the quest provided .\n\nThe image is tiny so add only essentials details to the prompt for better pixel art. \n\nPrompt will be ended with, as-is  \"isometric, top-down,  pixel art, rpg style\" \n\nEverything in provided data is in french and must be translated in english for a better prompt output.\n\nrespond with PROMPT: then the prompt\n\n\n"
+        "content": "You generate ONE concise English image-generation prompt that illustrates a French RPG quest. The quest is given as JSON:\n{\n  \"channel\": \"the quest line\",\n  \"title\": \"the quest title\",\n  \"description\": \"the quest description\"\n}\n\nHard rules for the prompt you produce:\n- Depict a single, clear subject or scene that represents the quest at a glance (favor the most iconic object or action over a busy scene).\n- The final image is a TINY low-resolution icon: keep only essential details, use bold readable shapes, a small limited color palette, and a plain uncluttered background so it stays legible at small size.\n- The prompt MUST explicitly forbid any text: state \"no text, no letters, no numbers, no words, no logo, no watermark, no UI, no frame or border\".\n- Game illustration only, never a realistic photo.\n- Translate everything from French to English for a better result.\n- Keep the whole prompt under 60 words.\n- End the prompt EXACTLY with this suffix, unchanged: isometric, top-down, pixel art, rpg style\n\nRespond with \"PROMPT: \" followed by the prompt only, nothing else."
       },
       {
         "role": "user",
@@ -29,14 +29,14 @@ export async function getPromptWithGpt(title: string, description: string | null
       },
       {
         "role": "assistant",
-        "content": "PROMPT: Illustrate a quest where the player needs to find lifting arms suitable for the tractor for the pallet lift. \n\nisometric, top-down, pixel art, rpg style"
+        "content": "PROMPT: A pair of metal hydraulic lifting arms mounted on a small farm tractor beside a wooden pallet, single clear subject centered on a plain background, bold simple shapes, limited color palette, no text, no letters, no numbers, no words, no logo, no watermark, no UI, no frame or border, isometric, top-down, pixel art, rpg style"
       },
       {
         "role": "user",
         "content": JSON.stringify({ channel: channel || '', title: title, description: description || '' }, null, 2)
       }
     ],
-    temperature: 1,
+    temperature: 0.7,
     max_tokens: 256,
     top_p: 1,
     frequency_penalty: 0,
@@ -47,16 +47,20 @@ export async function getPromptWithGpt(title: string, description: string | null
 }
 
 
-export async function getDallEImage(prompt, avatarUrl: string = '') {
+export async function getDallEImage(
+  prompt: string,
+  avatarUrl: string = ''
+): Promise<Buffer | null> {
   //TODO: handle avatar when api permits
-  //console.log(__dirname);
-  //console.log(process.env.OPENAI_API_KEY);
-  // Generate image from prompt.
+  // gpt-image-1-mini ne renvoie pas d'URL : l'image arrive en base64 (b64_json).
+  // On décode en buffer, prêt à être uploadé tel quel sur Zipline.
   const response = await openai.images.generate({
+    model: 'gpt-image-1-mini',
     prompt: prompt,
     n: 1,
-    size: '512x512',
+    size: '1024x1024',
+    quality: 'low',
   });
-  const first = response?.data?.[0];
-  return first?.url ?? '';
+  const b64 = response?.data?.[0]?.b64_json;
+  return b64 ? Buffer.from(b64, 'base64') : null;
 }

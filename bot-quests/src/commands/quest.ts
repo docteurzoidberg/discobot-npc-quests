@@ -975,7 +975,10 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
 
     try {
       const dalleImage = await dalle.getDallEImage(prompt);
-      app.logger.debug(dalleImage);
+      if (!dalleImage) {
+        throw new Error('gpt-image n\'a renvoyé aucune image');
+      }
+      app.logger.debug(`image générée: ${dalleImage.length} octets`);
       try {
         //uploads to tppt
         tpptUrl = await tppt.dalle2tppt(dalleImage);

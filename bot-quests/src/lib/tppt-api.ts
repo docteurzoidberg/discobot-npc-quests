@@ -12,38 +12,37 @@ import FormData = require('form-data');
 const TPPT_TOKEN = process.env.TPPT_TOKEN || '';
 const TPPT_URL = process.env.TPPT_URL || '';
 
-//download image url from dalle to memory
-const _downloadToMemory = async (url) => {
-  const response = await fetch(url);
-  const buffer = await response.buffer();
-  return buffer;
-};
+// Réponse de l'endpoint d'upload Zipline v4 : { files: [{ id, type, url }] }
+interface ZiplineUploadResponse {
+  files?: Array<{ id?: string; type?: string; url?: string }>;
+}
 
-//encode file buffer into multipart form data then uploads it to tppt.eu
-const _uploadToTppt = async (buffer, headers) => {
+// envoie le buffer à Zipline (POST /api/upload, champ multipart "file")
+const _uploadToZipline = async (
+  buffer: Buffer
+): Promise<ZiplineUploadResponse> => {
   const form = new FormData();
   form.append('file', buffer, 'image.png');
-  const response = await fetch(TPPT_URL, {
+  const response = await fetch(`${TPPT_URL}/api/upload`, {
     method: 'POST',
     body: form,
-    headers,
+    headers: {
+      authorization: TPPT_TOKEN,
+    },
   });
-  return response.json();
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`upload Zipline échoué: ${response.status} ${text}`);
+  }
+  return response.json() as Promise<ZiplineUploadResponse>;
 };
 
-//download image from dalle then uploads it to tppt.eu and return url
-export const dalle2tppt = async (
-  dalleurl,
-  author = 'npc-quests',
-  color = '#73375e'
-) => {
-  const headers = {
-    Authorization: TPPT_TOKEN,
-    'X-Ass-OG-Author': author,
-    'X-Ass-OG-Color': color,
-    'X-Ass-OG-Provider': 'dalle',
-  };
-  const buffer = await _downloadToMemory(dalleurl);
-  const response = await _uploadToTppt(buffer, headers);
-  return response.resource + '/direct.png' || '';
+// upload le buffer d'image (généré par gpt-image) sur Zipline ;
+// renvoie l'URL hébergée (vide si la réponse ne contient pas de fichier).
+// Zipline peut renvoyer du http:// ; on force https:// car Discord ne
+// proxifie/affiche pas fiablement les images d'embed servies en http.
+export const dalle2tppt = async (image: Buffer): Promise<string> => {
+  const response = await _uploadToZipline(image);
+  const url = response.files?.[0]?.url ?? '';
+  return url.replace(/^http:\/\//, 'https://');
 };

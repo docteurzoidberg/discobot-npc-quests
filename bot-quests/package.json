@@ -31,7 +31,7 @@
     "node-fetch": "^2.6.9",
     "node-schedule": "^2.1.1",
     "npc-quests-api-client": "link:../api-client",
-    "openai": "^4.28.0",
+    "openai": "^6.45.0",
     "signale": "^1.4.0",
     "uuid": "^9.0.0"
   },
