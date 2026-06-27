@@ -1,12 +1,12 @@
 import express, { Response } from 'express';
+import { UserSettings } from '@shared/User';
+import { ErrorResponse, UserSettingEntry, DeleteSettingResult } from '@shared/api';
 import { getUserIds, getUsers, getUserSettings, setUserSettings, getUserSetting, setUserSetting, deleteUserSetting } from '../lib/users';
 import { RequestWithLogger } from '../types/express';
 
 const router = express.Router();
 
 type LoggerRequest = RequestWithLogger;
-
-interface UserSettings { [key: string]: unknown }
 
 const getUsersHandler = async (req: LoggerRequest, res: Response): Promise<void> => {
   req.logger?.info('getUsers');
@@ -38,10 +38,12 @@ router.get('/:userId/settings/:key', async (req: LoggerRequest, res: Response) =
   req.logger?.info('getUserSetting', { userId, key });
   const value = await getUserSetting(Number(userId), key);
   if (value === undefined) {
-    res.status(404).json({ error: 'Setting not found' });
+    const body: ErrorResponse = { error: 'Setting not found' };
+    res.status(404).json(body);
     return;
   }
-  res.json({ key, value });
+  const body: UserSettingEntry = { key, value };
+  res.json(body);
 });
 
 router.put('/:userId/settings/:key', async (req: LoggerRequest, res: Response) => {
@@ -49,7 +51,8 @@ router.put('/:userId/settings/:key', async (req: LoggerRequest, res: Response) =
   const { value } = req.body as { value: unknown };
   req.logger?.info('setUserSetting', { userId, key, value });
   const saved = await setUserSetting(Number(userId), key, value);
-  res.json({ key, value: saved });
+  const body: UserSettingEntry = { key, value: saved };
+  res.json(body);
 });
 
 router.delete('/:userId/settings/:key', async (req: LoggerRequest, res: Response) => {
@@ -57,10 +60,12 @@ router.delete('/:userId/settings/:key', async (req: LoggerRequest, res: Response
   req.logger?.info('deleteUserSetting', { userId, key });
   const result = await deleteUserSetting(Number(userId), key);
   if (!result.deleted) {
-    res.status(404).json({ error: 'Setting not found' });
+    const body: ErrorResponse = { error: 'Setting not found' };
+    res.status(404).json(body);
     return;
   }
-  res.json({ key, deleted: true, previousValue: result.previousValue });
+  const body: DeleteSettingResult = { key, deleted: true, previousValue: result.previousValue };
+  res.json(body);
 });
 
 export default router;

@@ -1,4 +1,4 @@
-import { QuestObject } from "@shared/QuestObject";
+import { QuestObject, ChannelQuestsDb, ChannelQuestsFile } from "@shared/QuestObject";
 import dotenv from "dotenv";
 import fs from "fs";
 import { ValidationError, NotFoundError } from "./errors";
@@ -31,7 +31,7 @@ const _checkTag = (tag: string): void => {
   }
 };
 
-const _checkChannelDatabase = (db: { quests: QuestObject[] }): void => {
+const _checkChannelDatabase = (db: ChannelQuestsDb): void => {
   if (!db) throw new Error("No database found");
   if (!db.quests) throw new Error("No database.quests found");
 };
@@ -133,7 +133,7 @@ async function getChannelsIds() {
   return channelIds.filter((channelId) => channelId.match(/^[0-9]+$/));
 }
 
-async function _loadChannelDatabase(channelId: string): Promise<{ quests: QuestObject[] }> {
+async function _loadChannelDatabase(channelId: string): Promise<ChannelQuestsDb> {
   _checkChannelId(channelId);
   const databaseFile = `${databasePath}/quests/${channelId}.json`;
   if (!fs.existsSync(databaseFile)) {
@@ -141,7 +141,7 @@ async function _loadChannelDatabase(channelId: string): Promise<{ quests: QuestO
   }
 
   const json = await fs.promises.readFile(databaseFile, "utf8");
-  let db: { quests: QuestObject[] } = { quests: [] };
+  let db: ChannelQuestsDb = { quests: [] };
   try {
     db = JSON.parse(json);
   } catch (error) {
@@ -150,11 +150,11 @@ async function _loadChannelDatabase(channelId: string): Promise<{ quests: QuestO
   return db;
 }
 
-async function _saveChannelDatabase(channelId: string, db: { quests: QuestObject[] }): Promise<void> {
+async function _saveChannelDatabase(channelId: string, db: ChannelQuestsDb): Promise<void> {
   const databaseFile = `${databasePath}/quests/${channelId}.json`;
-  const newdb = {
+  const newdb: ChannelQuestsFile = {
     version: 1,
-    lastUpdated: new Date(),
+    lastUpdated: new Date().toISOString(),
     quests: [...db.quests],
   };
   try {

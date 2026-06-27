@@ -1,5 +1,7 @@
-import type { QuestObject } from '@shared/QuestObject';
-import type { UserSettings } from '@shared/User';
+import type { QuestObject, QuestCreateInput, QuestUpdateInput } from '@shared/QuestObject';
+import type { User, UserSettings } from '@shared/User';
+import type { ChannelId, QuestId, UserId } from '@shared/ids';
+import type { DeleteSettingResult, UserSettingEntry } from '@shared/api';
 
 export interface ApiClientOptions {
   baseUrl: string; // e.g. http://localhost:5000
@@ -20,20 +22,20 @@ export class NpcQuestsApiClient {
   }
 
   // Daily quest resets
-  async resetDailyQuests(): Promise<any> {
+  async resetDailyQuests(): Promise<QuestObject[]> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/reset`, { method: 'POST', headers: this.headers });
     if (!res.ok) throw new Error(`Failed to reset daily quests: ${res.status}`);
-    return await res.json();
+    return (await res.json()) as QuestObject[];
   }
 
-  async resetDailyQuestsInChannel(channelId: string): Promise<any> {
+  async resetDailyQuestsInChannel(channelId: ChannelId): Promise<QuestObject[]> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/reset`, { method: 'POST', headers: this.headers });
     if (!res.ok) throw new Error(`Failed to reset daily quests in channel: ${res.status}`);
-    return await res.json();
+    return (await res.json()) as QuestObject[];
   }
 
   // Quests
-  async createQuest(channelId: string, quest: Omit<QuestObject, 'dateUpdated' | 'dateStarted' | 'dateCompleted' | 'dateDeleted' | 'startedBy' | 'completedBy'>): Promise<QuestObject> {
+  async createQuest(channelId: ChannelId, quest: QuestCreateInput): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}`, {
       method: 'POST',
       headers: this.headers,
@@ -43,58 +45,58 @@ export class NpcQuestsApiClient {
     return (await res.json()) as QuestObject;
   }
 
-  async getQuest(channelId: string, questId: string): Promise<QuestObject> {
+  async getQuest(channelId: ChannelId, questId: QuestId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}`);
     if (res.status === 404) throw new Error('Quest not found');
     if (!res.ok) throw new Error(`Failed to get quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async listQuests(channelId: string): Promise<QuestObject[]> {
+  async listQuests(channelId: ChannelId): Promise<QuestObject[]> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}`);
     if (res.status === 404) return [];
     if (!res.ok) throw new Error(`Failed to list quests: ${res.status}`);
     return (await res.json()) as QuestObject[];
   }
 
-  async startQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+  async startQuest(channelId: ChannelId, questId: QuestId, userId: UserId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/start/${userId}`, { method: 'PUT' });
     if (!res.ok) throw new Error(`Failed to start quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async stopQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+  async stopQuest(channelId: ChannelId, questId: QuestId, userId: UserId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/stop/${userId}`, { method: 'PUT' });
     if (!res.ok) throw new Error(`Failed to stop quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async completeQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+  async completeQuest(channelId: ChannelId, questId: QuestId, userId: UserId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/complete/${userId}`, { method: 'PUT' });
     if (!res.ok) throw new Error(`Failed to complete quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async uncompleteQuest(channelId: string, questId: string): Promise<QuestObject> {
+  async uncompleteQuest(channelId: ChannelId, questId: QuestId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/uncomplete`, { method: 'PUT' });
     if (!res.ok) throw new Error(`Failed to uncomplete quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async deleteQuest(channelId: string, questId: string): Promise<QuestObject> {
+  async deleteQuest(channelId: ChannelId, questId: QuestId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}`, { method: 'DELETE' });
     if (!res.ok) throw new Error(`Failed to delete quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async undeleteQuest(channelId: string, questId: string): Promise<QuestObject> {
+  async undeleteQuest(channelId: ChannelId, questId: QuestId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/undelete`, { method: 'PUT' });
     if (!res.ok) throw new Error(`Failed to undelete quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
   // Update quest
-  async updateQuest(channelId: string, questId: string, quest: Partial<QuestObject>): Promise<QuestObject> {
+  async updateQuest(channelId: ChannelId, questId: QuestId, quest: QuestUpdateInput): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}`, {
       method: 'PUT',
       headers: this.headers,
@@ -105,20 +107,20 @@ export class NpcQuestsApiClient {
   }
 
   // Players on a quest
-  async addPlayer(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+  async addPlayer(channelId: ChannelId, questId: QuestId, userId: UserId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/addplayer/${userId}`, { method: 'PUT' });
     if (!res.ok) throw new Error(`Failed to add player to quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
-  async removePlayer(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+  async removePlayer(channelId: ChannelId, questId: QuestId, userId: UserId): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/removeplayer/${userId}`, { method: 'DELETE' });
     if (!res.ok) throw new Error(`Failed to remove player from quest: ${res.status}`);
     return (await res.json()) as QuestObject;
   }
 
   // Tags on a quest
-  async addTag(channelId: string, questId: string, tag: string): Promise<QuestObject> {
+  async addTag(channelId: ChannelId, questId: QuestId, tag: string): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/tag`, {
       method: 'POST',
       headers: this.headers,
@@ -128,7 +130,7 @@ export class NpcQuestsApiClient {
     return (await res.json()) as QuestObject;
   }
 
-  async removeTag(channelId: string, questId: string, tag: string): Promise<QuestObject> {
+  async removeTag(channelId: ChannelId, questId: QuestId, tag: string): Promise<QuestObject> {
     const res = await this.fetchFn(`${this.baseUrl}/quests/${channelId}/${questId}/tag`, {
       method: 'DELETE',
       headers: this.headers,
@@ -139,32 +141,32 @@ export class NpcQuestsApiClient {
   }
 
   // Channels
-  async listChannels(): Promise<string[]> {
+  async listChannels(): Promise<ChannelId[]> {
     const res = await this.fetchFn(`${this.baseUrl}/channels`);
     if (!res.ok) throw new Error(`Failed to list channels: ${res.status}`);
-    return (await res.json()) as string[];
+    return (await res.json()) as ChannelId[];
   }
 
-  async listChannelsWithQuests(): Promise<string[]> {
+  async listChannelsWithQuests(): Promise<ChannelId[]> {
     const res = await this.fetchFn(`${this.baseUrl}/channels/withquests`);
     if (!res.ok) throw new Error(`Failed to list channels with quests: ${res.status}`);
-    return (await res.json()) as string[];
+    return (await res.json()) as ChannelId[];
   }
 
   // Users
-  async listUsers(): Promise<{ id: number; settings: UserSettings }[]> {
+  async listUsers(): Promise<User[]> {
     const res = await this.fetchFn(`${this.baseUrl}/users`);
     if (!res.ok) throw new Error(`Failed to list users: ${res.status}`);
-    return (await res.json()) as { id: number; settings: UserSettings }[];
+    return (await res.json()) as User[];
   }
 
-  async getUserSettings(userId: number): Promise<UserSettings | null> {
+  async getUserSettings(userId: UserId): Promise<UserSettings | null> {
     const res = await this.fetchFn(`${this.baseUrl}/users/${userId}/settings`);
     if (!res.ok) throw new Error(`Failed to get user settings: ${res.status}`);
     return (await res.json()) as UserSettings | null;
   }
 
-  async setUserSettings(userId: number, settings: UserSettings): Promise<UserSettings> {
+  async setUserSettings(userId: UserId, settings: UserSettings): Promise<UserSettings> {
     const res = await this.fetchFn(`${this.baseUrl}/users/${userId}/settings`, {
       method: 'PUT',
       headers: this.headers,
@@ -175,30 +177,30 @@ export class NpcQuestsApiClient {
   }
 
   // Per-key user settings
-  async getUserSetting(userId: number, key: string): Promise<unknown> {
+  async getUserSetting(userId: UserId, key: string): Promise<unknown> {
     const res = await this.fetchFn(`${this.baseUrl}/users/${userId}/settings/${encodeURIComponent(key)}`);
     if (res.status === 404) return undefined;
     if (!res.ok) throw new Error(`Failed to get user setting: ${res.status}`);
-    const data = await res.json();
+    const data = (await res.json()) as UserSettingEntry;
     return data.value;
   }
 
-  async setUserSetting(userId: number, key: string, value: unknown): Promise<unknown> {
+  async setUserSetting(userId: UserId, key: string, value: unknown): Promise<unknown> {
     const res = await this.fetchFn(`${this.baseUrl}/users/${userId}/settings/${encodeURIComponent(key)}`, {
       method: 'PUT',
       headers: this.headers,
       body: JSON.stringify({ value }),
     });
     if (!res.ok) throw new Error(`Failed to set user setting: ${res.status}`);
-    const data = await res.json();
+    const data = (await res.json()) as UserSettingEntry;
     return data.value;
   }
 
-  async deleteUserSetting(userId: number, key: string): Promise<{ deleted: boolean; previousValue?: unknown }> {
+  async deleteUserSetting(userId: UserId, key: string): Promise<{ deleted: boolean; previousValue?: unknown }> {
     const res = await this.fetchFn(`${this.baseUrl}/users/${userId}/settings/${encodeURIComponent(key)}`, { method: 'DELETE' });
     if (res.status === 404) return { deleted: false };
     if (!res.ok) throw new Error(`Failed to delete user setting: ${res.status}`);
-    const data = await res.json();
+    const data = (await res.json()) as DeleteSettingResult;
     return { deleted: data.deleted, previousValue: data.previousValue };
   }
 }

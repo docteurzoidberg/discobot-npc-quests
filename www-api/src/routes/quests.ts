@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import { QuestCreateInput } from '@shared/QuestObject';
 import { getChannelQuestById, addChannelQuest, getChannelQuests, startChannelQuest, stopChannelQuest, completeChannelQuest, uncompleteChannelQuest, deleteChannelQuest, undeleteChannelQuest } from '../lib/quests';
 
 const router = express.Router();
@@ -15,7 +16,7 @@ const getChannelQuestByIdHandler = async (req: Request, res: Response): Promise<
 
 const addChannelQuestHandler = async (req: Request, res: Response): Promise<void> => {
   const { channelId } = req.params;
-  const { id, title, description, createdBy, dateCreated, players, give, image, icon } = req.body;
+  const { id, title, description, createdBy, dateCreated, players, give, image, icon } = req.body as Partial<QuestCreateInput>;
 
   // Validate required fields up-front so a malformed body returns 400 instead of
   // throwing deeper in the lib (which would surface as a 500 / unhandled error).
