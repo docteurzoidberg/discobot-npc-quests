@@ -30,6 +30,14 @@ const api = {
 
 const getTime = (date?: string | null): number => (date ? new Date(date).getTime() : 0);
 
+/** Username depuis le cache client, avec repli sûr si l'utilisateur n'est pas en cache. */
+const getUsername = (app: BotApplication, userId: string): string =>
+  app.client.users.cache.get(userId)?.username ?? 'unknown-user';
+
+/** Nom du channel de l'interaction (tous les channels n'exposent pas `name`). */
+const channelNameOf = (interaction: ChatInputCommandInteraction): string =>
+  (interaction.channel as { name?: string | null } | null)?.name ?? 'unknown-channel';
+
 type QuestIdChoice = { name: string; value: string };
 type ChannelChoice = { name: string; value: string };
 type UserChoice = { name: string; value: string };
@@ -535,13 +543,13 @@ const commands = new SlashCommandBuilder()
 
 const separatorLine = '----------------------------------------';
 
-const _formatTag = (tag) => `🏷*${tag.toLocaleUpperCase()}*`;
+const _formatTag = (tag: string) => `🏷*${tag.toLocaleUpperCase()}*`;
 
-const _formatTags = (tags) => {
+const _formatTags = (tags: string[]) => {
   return tags.map((tag) => _formatTag(tag)).join(' ');
 };
 
-const _formatQuestId = (questId) => {
+const _formatQuestId = (questId: string) => {
   return `**${helpers.toFullWidthString(questId)}**`;
 };
 
@@ -929,12 +937,11 @@ const _generateQuestEmbed = async (app: BotApplication, interaction: ChatInputCo
 
 async function commandAdd(app: BotApplication, interaction: ChatInputCommandInteraction) {
 
-  app.logger.debug('commandAdd, cache may crash');
-  const userName = app.client.users.cache.get(interaction.user.id).username; //TODO: check if user exists
+  const userName = getUsername(app, interaction.user.id);
 
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const channelName = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const channelName = channelNameOf(interaction);
   const title = interaction.options.getString('title');
   const description = interaction.options.getString('description');
   let image = interaction.options.getString('image') || '';
@@ -1041,7 +1048,7 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
 }
 
 async function commandUpdate(app: BotApplication, interaction: ChatInputCommandInteraction) {
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
   const channelAny: any = interaction.channel as any;
   const channelName: string = channelAny?.name ?? 'unknown-channel';
   const channelId: string = channelAny?.id ?? interaction.channelId;
@@ -1112,7 +1119,7 @@ async function commandUpdate(app: BotApplication, interaction: ChatInputCommandI
 }
 
 async function commandShow(app: BotApplication, interaction: ChatInputCommandInteraction, ephemeral = true) {
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
   //const channelName = interaction.channel.name;
   const id = interaction.options.getString('id');
   //const channelId = interaction.options.getChannel('channel') || interaction.channelId;
@@ -1122,7 +1129,7 @@ async function commandShow(app: BotApplication, interaction: ChatInputCommandInt
   const channel = interaction.options.getChannel('channel') || false;
 
   let channelId = interaction.channelId;
-  let channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  let channelName: string = channelNameOf(interaction);
 
   if (channel !== false) {
     channelId = (channel as any).id;
@@ -1135,7 +1142,7 @@ async function commandShow(app: BotApplication, interaction: ChatInputCommandInt
   try {
     app.logger.info(
       `Affichage de la quête [${id}]${inChannelMsg} dans ${helpers.formatChannelName(
-        (interaction.channel as any)?.name ?? 'unknown-channel'
+        channelNameOf(interaction)
       )} par ${helpers.formatUsername(userName)} ` +
       (ephemeral === true ? '(en privé)' : '(en public)')
     );
@@ -1164,12 +1171,12 @@ async function commandShow(app: BotApplication, interaction: ChatInputCommandInt
 
 async function commandList(app: BotApplication, interaction: ChatInputCommandInteraction) {
 
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
 
   const channel = interaction.options.getChannel('channel') || false;
 
   let channelId = interaction.channelId;
-  let channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  let channelName: string = channelNameOf(interaction);
 
   //options
   const byuser = interaction.options.getString('user') || false;
@@ -1229,9 +1236,9 @@ async function commandList(app: BotApplication, interaction: ChatInputCommandInt
 
 async function commandStart(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
   const channelId = interaction.channelId;
-  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const channelName: string = channelNameOf(interaction);
   const questId = interaction.options.getString('id')!;
   try {
     app.logger.info(
@@ -1298,9 +1305,9 @@ async function commandStart(app: BotApplication, interaction: ChatInputCommandIn
 
 async function commandStop(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
   const channelId = interaction.channelId;
-  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const channelName: string = channelNameOf(interaction);
   const questId = interaction.options.getString('id')!;
   try {
     app.logger.info(
@@ -1375,9 +1382,9 @@ async function commandStop(app: BotApplication, interaction: ChatInputCommandInt
 
 async function commandComplete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
   const channelId = interaction.channelId;
-  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const channelName: string = channelNameOf(interaction);
   const questId = interaction.options.getString('id')!;
   try {
     app.logger.info(
@@ -1444,8 +1451,8 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
 }
 
 async function commandDelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
-  const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const userName = getUsername(app, interaction.user.id);
+  const channelName: string = channelNameOf(interaction);
   const channelId = interaction.channelId;
   const id = interaction.options.getString('id')!;
   try {
@@ -1470,8 +1477,8 @@ async function commandDelete(app: BotApplication, interaction: ChatInputCommandI
 }
 
 async function commandUncomplete(app: BotApplication, interaction: ChatInputCommandInteraction) {
-  const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const userName = getUsername(app, interaction.user.id);
+  const channelName: string = channelNameOf(interaction);
   const channelId = interaction.channelId;
   const id = interaction.options.getString('id')!;
   try {
@@ -1496,8 +1503,8 @@ async function commandUncomplete(app: BotApplication, interaction: ChatInputComm
 }
 
 async function commandUndelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
-  const userName = app.client.users.cache.get(interaction.user.id).username;
-  const channelName: string = (interaction.channel as any)?.name ?? 'unknown-channel';
+  const userName = getUsername(app, interaction.user.id);
+  const channelName: string = channelNameOf(interaction);
   const channelId = interaction.channelId;
   const id = interaction.options.getString('id');
   try {
@@ -1509,7 +1516,7 @@ async function commandUndelete(app: BotApplication, interaction: ChatInputComman
     const undeletedQuest = await api.undeleteChannelQuest(channelId, id!);
     app.logger.debug(undeletedQuest);
     interaction.reply({
-      content: `Quête ${_formatQuestId(id)} ${_formatQuestTitle(
+      content: `Quête ${_formatQuestId(id!)} ${_formatQuestTitle(
         undeletedQuest.title
       )} restaurée !`,
       ephemeral: true,
@@ -1884,7 +1891,7 @@ async function commandSettingsPublicAvatar(app: BotApplication, interaction: Cha
 }
 
 async function commandSettingsList(app: BotApplication, interaction: ChatInputCommandInteraction) {
-  const userName = app.client.users.cache.get(interaction.user.id).username;
+  const userName = getUsername(app, interaction.user.id);
   try {
     app.logger.info(
       `Liste des paramètres de ${helpers.formatUsername(userName)}`
@@ -1907,7 +1914,7 @@ async function commandSettingsList(app: BotApplication, interaction: ChatInputCo
 async function commandPlayerAdd(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const userName = app.client.users.cache.get(userId).username;
+  const userName = getUsername(app, userId);
   const player = interaction.options.getUser('player', true)!;
   const questId = interaction.options.getString('id', true)!;
   try {
@@ -1933,7 +1940,7 @@ async function commandPlayerAdd(app: BotApplication, interaction: ChatInputComma
 async function commandPlayerRemove(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const userName = app.client.users.cache.get(userId).username;
+  const userName = getUsername(app, userId);
   const player = interaction.options.getUser('player', true)!;
   const questId = interaction.options.getString('id', true)!;
   try {
@@ -1961,7 +1968,7 @@ async function commandPlayerRemove(app: BotApplication, interaction: ChatInputCo
 const commandTagAdd = async (app: BotApplication, interaction: ChatInputCommandInteraction) => {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const userName = app.client.users.cache.get(userId).username;
+  const userName = getUsername(app, userId);
   const tag = interaction.options.getString('tag', true)!;
   const questId = interaction.options.getString('id', true)!;
   try {
@@ -1985,7 +1992,7 @@ const commandTagAdd = async (app: BotApplication, interaction: ChatInputCommandI
 const commandTagRemove = async (app: BotApplication, interaction: ChatInputCommandInteraction) => {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const userName = app.client.users.cache.get(userId).username;
+  const userName = getUsername(app, userId);
   const tag = interaction.options.getString('tag', true)!;
   const questId = interaction.options.getString('id', true)!;
   try {
@@ -2010,7 +2017,7 @@ const commandTagRemove = async (app: BotApplication, interaction: ChatInputComma
 const commandTagList = async (app: BotApplication, interaction: ChatInputCommandInteraction) => {
   const userId = interaction.user.id;
   const channelId = interaction.channelId;
-  const userName = app.client.users.cache.get(userId).username;
+  const userName = getUsername(app, userId);
   const questId = interaction.options.getString('id', true)!;
   try {
     app.logger.info(
