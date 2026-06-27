@@ -21,7 +21,7 @@ export const errorHandler = (
   err: Error & { statusCode?: number },
   req: RequestWithLogger,
   res: Response,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // `next` is required so Express recognizes this as an error-handling middleware (4 args).
   next: NextFunction
 ): void => {
   if (req.logger) {
