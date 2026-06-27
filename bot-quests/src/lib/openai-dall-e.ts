@@ -8,8 +8,6 @@ dotenv.config({
       : '',
 });
 
-console.log(__dirname);
-
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });

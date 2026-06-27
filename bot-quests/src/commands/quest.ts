@@ -2,6 +2,8 @@ import BotApplication, { helpers } from 'drz-ts-botapplication';
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, AutocompleteInteraction, CacheType, Channel, User as DiscordUser } from 'discord.js';
 import { NpcQuestsApiClient } from 'npc-quests-api-client';
 import type { QuestObject, UserSettings } from 'npc-quests-shared-types';
+import * as dalle from '../lib/openai-dall-e';
+import * as tppt from '../lib/tppt-api';
 
 const API_URL = process.env.API_URL || '';
 const apiClient = new NpcQuestsApiClient({ baseUrl: API_URL });
@@ -25,8 +27,6 @@ const api = {
   addTagToQuest: (channelId: string, questId: string, tag: string) => apiClient.addTag(channelId, questId, tag),
   removeTagFromQuest: (channelId: string, questId: string, tag: string) => apiClient.removeTag(channelId, questId, tag),
 };
-import * as dalle from '../lib/openai-dall-e';
-import * as tppt from '../lib/tppt-api';
 
 const getTime = (date?: string | null): number => (date ? new Date(date).getTime() : 0);
 
