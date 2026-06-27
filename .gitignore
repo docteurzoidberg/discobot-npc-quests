@@ -1,3 +1,8 @@
 docker-compose.yml
 dist/
 node_modules/
+
+# Secrets / env — couvre tout le monorepo. On garde les templates .sample.
+.env
+.env.*
+!.env.sample
