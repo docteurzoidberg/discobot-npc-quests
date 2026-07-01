@@ -22,6 +22,14 @@ services:
       # Without this the JSON store lives only inside the container and is lost on recreate.
       - ./www-api/data:/workspace/www-api/data
     restart: unless-stopped
+    healthcheck:
+      # `/` renvoie 403 (noIndexHandler) : prouve que le serveur répond sans toucher
+      # aux données. Sain si réponse HTTP < 500. Node est garanti présent (pas de curl).
+      test: ["CMD", "node", "-e", "const p=process.env.API_PORT||5000;require('http').get('http://127.0.0.1:'+p+'/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   bot:
     image: npc-quests-bot:dev
@@ -43,6 +51,15 @@ services:
       - npc-quests
     command: pnpm dev
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      # Le bot n'expose aucun serveur HTTP (client Discord) : on vérifie la vivacité
+      # du process node. `pnpm dev` rebuild avant de lancer → start_period plus long.
+      test: ["CMD-SHELL", "pgrep -f 'dist/index.js' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
