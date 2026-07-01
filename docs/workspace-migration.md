@@ -2,7 +2,7 @@
 
 > Étude d'impact du passage du monorepo `npc-quests/` en workspace pnpm,
 > Docker inclus. Rédigée sur la branche `agent-codec`.
-> Statut : **proposition** (aucune migration effectuée).
+> Statut : **implémentée** sur la branche `workspace` (voir §8 pour le bilan réel).
 
 ## 1. État des lieux : ce qui fait mal aujourd'hui
 
@@ -205,3 +205,33 @@ Chaque étape est indépendamment vérifiable via la procédure Docker document�
 plomberie `prebuild`/`link:`/multi-lock et, via `pnpm deploy`, une bonne partie de la
 gymnastique Docker. Il ne résout pas le cas de la lib externe (qui reste vendored),
 mais il **isole** ce cas au lieu de le noyer dans une plomberie généralisée.
+
+## 8. Bilan d'implémentation (branche `workspace`)
+
+Migration réalisée en 2 commits (le TS cleanup optionnel du §5 n'a **pas** été
+fait — reporté). Écarts par rapport au plan initial :
+
+- **Dérive de lockfile confirmée (§6).** L'install workspace frais a résolu
+  `@types/express-serve-static-core@5.1.1` (vs `5.0.7` avant), dont
+  `ParamsDictionary` passe à `string | string[]` → www-api ne compilait plus. Figé
+  via un override pnpm dans le `package.json` racine. C'est le seul changement
+  hors packaging pur.
+- **`pnpm deploy` exige pnpm v10 `inject-workspace-packages` ou `--legacy`.** On a
+  pris `--legacy` (dans le Dockerfile uniquement) pour ne pas activer l'injection
+  globalement, qui casserait le live-reload symlink en dev.
+- **`pnpm deploy` suit `.gitignore`** et excluait donc les `dist/` gitignorés.
+  Corrigé avec `files: ["dist"]` (bot-quests ; api-client l'avait déjà).
+- **`pnpm deploy` ne matérialise PAS les `link:` hors workspace.** Le bundle du
+  bot gardait `drz-ts-botapplication` en symlink cassé (pointant hors du bundle).
+  Le runner du bot réinjecte donc la lib vendored — **le dé-symlinkage manuel n'a
+  disparu que pour api-client, pas pour la lib externe** (nuance vs §3.3).
+- **`--frozen-lockfile --filter <pkg>...` fonctionne** même avec le manifeste
+  bot-quests présent (et son `link:` externe) sans que `libs/` soit dans le
+  contexte : l'install filtré ne résout pas les deps hors périmètre. ✅
+
+**Vérifs passées :** `pnpm -r build` + 23 tests www-api + 1 test api-client ;
+les 4 images Docker buildent ; api (prod+dev) répond `200 /channels` ; bot
+(prod+dev) résout tous ses modules (échec attendu sur env `BOT_VERSION`).
+
+**Reste à décider :** incohérence `context:` de `docker-compose.prod.yml` (§3.4),
+et le cleanup TS optionnel (§2 / Commit 4).

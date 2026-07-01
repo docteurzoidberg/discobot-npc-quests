@@ -22,11 +22,11 @@ Librairie externe liée localement :
 - `userId` est toujours une `string` (snowflake Discord brut, jamais casté en number : un snowflake dépasse Number.MAX_SAFE_INTEGER)
 - Toutes les dates sont des ISO strings
 - Les quêtes supportent la suppression douce via `dateDeleted` (undelete possible)
-- Les types partagés viennent du package `npc-quests-shared-types` (dossier `shared-types/`, `link:`) — importés par leur nom : `from 'npc-quests-shared-types'`
+- Les types partagés viennent du package `npc-quests-shared-types` (dossier `shared-types/`, dep `workspace:*`) — importés par leur nom : `from 'npc-quests-shared-types'`
 - Pas de secrets dans le code — tokens, clés API uniquement dans `.env.*` (non commités)
 
 ## Stack
-- Node.js 24, TypeScript 6, pnpm
+- Node.js 24, TypeScript 6, pnpm **workspace** (monorepo : `pnpm-workspace.yaml` + lockfile racine unique ; deps internes en `workspace:*`, sauf `drz-ts-botapplication` externe en `link:`)
 - Express 5 (www-api)
 - Discord.js 14 (bot-quests)
 - Prisma + SQLite (cible pour www-api — migration en cours sur branch `agent-codec`)
@@ -37,30 +37,34 @@ Librairie externe liée localement :
 
 ## Commandes utiles
 
+### Racine (workspace)
+```bash
+pnpm install        # un seul install pour tout le monorepo (lockfile racine)
+pnpm -r build       # build topologique (shared-types → api-client → www-api/bot)
+pnpm -r test        # tous les tests
+# ou par paquet : pnpm --filter npc-quests-api build  (alias: pnpm build:api / build:bot / build:client / build:types)
+```
+> Les hooks `prebuild` en `cd` ont disparu : l'ordre de build est géré par le
+> graphe workspace. Builder un paquet seul suppose ses deps déjà buildées — depuis
+> la racine, préférer `pnpm -r build` ou `pnpm --filter <pkg>... build`.
+
 ### www-api
 ```bash
-cd www-api
-pnpm install
-pnpm start          # dev (ts-node)
-pnpm test           # tests e2e (Jest + supertest)
-pnpm build          # compile vers dist/
+pnpm --filter npc-quests-api start   # dev (ts-node)
+pnpm --filter npc-quests-api test    # tests e2e (Jest + supertest)
 ```
 
 ### bot-quests
 ```bash
-cd bot-quests
-pnpm install
-pnpm build          # compile (inclut prebuild: api-client + drz-ts-botapplication)
-pnpm start          # lance le bot compilé
-pnpm register       # enregistre les slash commands Discord
+pnpm --filter npc-quests build       # compile
+pnpm --filter npc-quests start       # lance le bot compilé
+pnpm --filter npc-quests register    # enregistre les slash commands Discord
 ```
 
 ### api-client
 ```bash
-cd api-client
-pnpm install
-pnpm build          # compile vers dist/
-pnpm test           # tests
+pnpm --filter npc-quests-api-client build
+pnpm --filter npc-quests-api-client test
 ```
 
 ## Variables d'environnement
@@ -85,11 +89,15 @@ Clé nécessaire pour l'API (`www-api/.env`) :
 - `www-api/src/lib/quests.ts` : un seul bloc d'export ES en bas du fichier (les ex-`module.exports` mixtes ont été nettoyés)
 - `tsconfig.json` : `rootDir` est `../` (monorepo) pour couvrir `shared-types/` hors du sous-projet
 - `ignoreDeprecations: "6.0"` présent partout — TypeScript 6, `baseUrl` déprécié mais fonctionnel
+- `package.json` racine — override pnpm `@types/express-serve-static-core@5.0.7` : la 5.1.x fait passer `ParamsDictionary` à `string | string[]` et casse les routes www-api. Ne pas retirer sans adapter le code (`req.params`).
+- Le champ `files: ["dist"]` (api-client, bot-quests) est requis par `pnpm deploy` : sans lui, deploy suit `.gitignore` et exclut le `dist/`.
 
 ## Vérification Docker
 Le contexte de build est **`npc-quests/`** (et non `discobots/`). Le `.dockerignore` à la racine de `npc-quests/` s'applique.
 
-Après tout changement de dépendances (`package.json`, `pnpm-lock.yaml`) ou changement structurel (nouveau fichier source, modification de `tsconfig.json`, `Dockerfile`), vérifier que les images Docker buildent correctement :
+Les Dockerfiles suivent le pattern **manifests-first** : ils copient `pnpm-workspace.yaml`, le `package.json` racine, le lockfile racine et **tous** les `package.json` des membres (requis pour valider le lockfile gelé), font un `pnpm install --frozen-lockfile --filter <pkg>...`, puis copient les sources et buildent. Les images **prod** produisent ensuite un bundle autonome via `pnpm deploy --legacy --prod` (deps workspace matérialisées en vrai, sans symlink).
+
+Après tout changement de dépendances (`package.json`, `pnpm-lock.yaml`) ou changement structurel (nouveau fichier source, `tsconfig.json`, `Dockerfile`), vérifier que les images buildent :
 ```bash
 # Depuis npc-quests/
 docker build -f www-api/Dockerfile.prod -t npc-quests-api:test .
@@ -103,6 +111,8 @@ docker build -f bot-quests/Dockerfile.prod -t npc-quests-bot:test .
 Les builds doivent passer sans erreur avant de commiter.
 
 > `bot-quests/vendor/` (dist vendoré de `drz-ts-botapplication`) est gitignoré et régénéré par `pnpm vendor:deps`.
+> `pnpm deploy` matérialise les deps `workspace:*` mais **pas** le `link:` externe : le runner du bot réinjecte donc `drz-ts-botapplication` depuis le vendor (seul cas manuel restant).
+> ⚠️ `docker-compose.prod.yml` construit le service `bot` avec `context: ../..` alors que les Dockerfiles attendent le contexte `npc-quests/` (comme `api`). Incohérence pré-existante à trancher avant un déploiement compose prod.
 
 Les tests utilisent `supertest` + une instance Express en mémoire + données temporaires sur disque.
 Après migration Prisma : les tests utiliseront une DB SQLite in-memory (`:memory:`).

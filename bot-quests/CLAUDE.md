@@ -30,12 +30,15 @@ bot-quests/
 > (l'ancien shim `src/types/QuestObject.ts` a été supprimé).
 
 ## Commandes
+Monorepo pnpm workspace : installer/builder depuis la **racine** (`pnpm install`,
+`pnpm -r build`). Les deps internes (`api-client`, `shared-types`) sont des
+`workspace:*` buildées avant le bot par l'ordre topologique ; `drz-ts-botapplication`
+reste `link:` (externe).
 ```bash
-pnpm install
-pnpm build          # compile (déclenche prebuild: shared-types + api-client)
-pnpm start          # lance le bot compilé
-pnpm register       # enregistre les slash commands sur Discord
-pnpm resetdaily     # reset les quêtes daily manuellement
+pnpm --filter npc-quests build       # compile le bot (deps supposées déjà buildées)
+pnpm --filter npc-quests start       # lance le bot compilé
+pnpm --filter npc-quests register    # enregistre les slash commands sur Discord
+pnpm --filter npc-quests resetdaily  # reset les quêtes daily manuellement
 ```
 
 ## Vérification Docker
@@ -50,7 +53,7 @@ pnpm docker:build          # = vendor:deps + docker build (contexte npc-quests/)
 (cd bot-quests && pnpm vendor:deps)
 docker build -f bot-quests/Dockerfile.prod -t npc-quests-bot:test .
 ```
-Le `prebuild` local (rebuild api-client + lib) reste utilisé par `pnpm build` en dev ; le build Docker le contourne (`tsc` direct) car la lib vendorée n'a pas ses sources.
+Le Dockerfile prod produit un bundle autonome via `pnpm deploy --legacy --prod` : il matérialise `api-client` (workspace) en vrai dossier, mais **pas** le `link:` externe — le runner réinjecte donc `drz-ts-botapplication` depuis le vendor. Le champ `files: ["dist"]` du bot est requis pour que deploy embarque le `dist/` (sinon exclu via `.gitignore`).
 
 ## Variables d'environnement (`bot-quests/.env`)
 ```
@@ -69,7 +72,7 @@ USE_DALLE=false
 - Ne jamais accéder aux données directement — tout passe par `NpcQuestsApiClient`
 - `userId` est toujours une `string` (snowflake Discord brut)
 - Importer les types depuis le package `npc-quests-shared-types`
-- Le `prebuild` reconstruit automatiquement `shared-types`, `api-client` et `drz-ts-botapplication`
+- `api-client` et `shared-types` sont des deps `workspace:*` (buildées avant le bot via `pnpm -r build`) ; `drz-ts-botapplication` reste `link:` externe
 
 ## Import types partagés
 ```typescript

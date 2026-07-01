@@ -58,5 +58,5 @@ pnpm test           # tests
 ```
 
 ## Types
-Tous les types viennent du package `npc-quests-shared-types` (`link:../shared-types`, devDep),
+Tous les types viennent du package `npc-quests-shared-types` (dep `workspace:*`, devDep),
 importés par leur nom : `import { QuestObject, User } from 'npc-quests-shared-types'`.
