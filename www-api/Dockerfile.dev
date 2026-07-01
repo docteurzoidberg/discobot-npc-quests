@@ -16,19 +16,24 @@ RUN corepack enable && apk add --no-cache dumb-init bash
 
 WORKDIR /workspace
 
-# Copy manifests first for better caching
-COPY www-api/package.json www-api/pnpm-lock.yaml ./www-api/
+# Manifests d'abord (meilleur cache) : workspace + racine + tous les membres.
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY shared-types/package.json ./shared-types/
+COPY api-client/package.json  ./api-client/
+COPY bot-quests/package.json  ./bot-quests/
+COPY www-api/package.json     ./www-api/
 
-WORKDIR /workspace/www-api
-RUN pnpm install --frozen-lockfile
+# Installe www-api + ses deps workspace (shared-types). Pas de deploy en dev :
+# on tourne en place, les symlinks du workspace résolvent dans /workspace.
+RUN pnpm install --frozen-lockfile --filter npc-quests-api...
 
-# Copy sources (api + shared types, kept as siblings for the @shared alias)
-WORKDIR /workspace
+# Sources
 COPY shared-types ./shared-types
 COPY www-api ./www-api
+
+RUN pnpm --filter npc-quests-api... build
 
 WORKDIR /workspace/www-api
 EXPOSE 5000
 # Compile TypeScript to dist and run compiled output
-RUN pnpm build
 CMD ["dumb-init", "pnpm", "start:prod"]

@@ -16,29 +16,36 @@ RUN corepack enable && apk add --no-cache dumb-init bash
 
 WORKDIR /workspace
 
-# Mirror the monorepo layout so the link: paths in bot-quests/package.json resolve:
-#   link:../../libs/drz-ts-botapplication -> /workspace/libs/drz-ts-botapplication (vendored dist)
-#   link:../api-client                    -> /workspace/npc-quests/api-client
+# La lib externe vit hors du workspace : on reproduit le layout monorepo pour que
+# link:../../libs/drz-ts-botapplication résolve. Racine du workspace = /workspace/npc-quests.
 COPY bot-quests/vendor/drz-ts-botapplication ./libs/drz-ts-botapplication
-COPY shared-types ./npc-quests/shared-types
-COPY api-client ./npc-quests/api-client
-COPY bot-quests ./npc-quests/bot-quests
 
-# Build the internal client package (api-client) from source
-WORKDIR /workspace/npc-quests/api-client
-RUN pnpm install --frozen-lockfile && pnpm build
+WORKDIR /workspace/npc-quests
 
-# Install bot deps and build once. The external lib is consumed as the vendored
-# prebuilt dist (the `prebuild` hook only rebuilds api-client, not the lib).
-# `pnpm dev` (compose command) rebuilds api-client + bot again at runtime.
+# Manifests d'abord (meilleur cache) : workspace + racine + tous les membres.
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY shared-types/package.json ./shared-types/
+COPY api-client/package.json  ./api-client/
+COPY www-api/package.json     ./www-api/
+COPY bot-quests/package.json  ./bot-quests/
+
+# Installe le bot + ses deps workspace (api-client, shared-types). Pas de deploy en
+# dev : on tourne en place, les symlinks du workspace résolvent dans /workspace.
+RUN pnpm install --frozen-lockfile --filter npc-quests...
+
+# Sources
+COPY shared-types ./shared-types
+COPY api-client   ./api-client
+COPY bot-quests   ./bot-quests
+
+# Build topologique : shared-types, api-client, bot
+RUN pnpm --filter npc-quests... build
+
+# pnpm symlinke la lib externe vers /workspace/libs (hors du node_modules du bot),
+# d'où Node résout SES deps runtime (discord.js, dotenv, signale) depuis là et
+# échoue. On remplace le symlink par un vrai dossier dans le node_modules du bot.
+# (api-client reste symlinké pour que les rebuilds `pnpm dev` se propagent.)
 WORKDIR /workspace/npc-quests/bot-quests
-RUN pnpm install --frozen-lockfile && pnpm build
-
-# pnpm symlinks the external lib to /workspace/libs (outside the bot's
-# node_modules), so Node resolves ITS runtime deps (dotenv, discord.js, signale)
-# from there and fails. Replace the symlink with a real directory inside the bot's
-# node_modules so those deps resolve from the bot's own node_modules.
-# (api-client stays symlinked so its `pnpm dev` rebuilds still propagate.)
 RUN set -e; \
 	if [ -L node_modules/drz-ts-botapplication ]; then rm -f node_modules/drz-ts-botapplication; fi; \
 	mkdir -p node_modules/drz-ts-botapplication; \

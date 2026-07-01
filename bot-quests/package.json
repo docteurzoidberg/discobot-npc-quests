@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Discord bot to track channels quests",
   "main": "index.js",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "clean": "pnpm clean:dist",
     "clean:dist": "rm -rf ./dist",
