@@ -13,7 +13,7 @@ napi() { bash .claude/skills/npc-api/napi.sh "$@"; }   # add -t local|dev|prod a
 ```
 
 Conventions: `channelId` numeric; `questId` ≥2 alphanumerics, case-insensitive;
-`userId` a number; dates are ISO; quests use soft delete (`dateDeleted`).
+`userId` a string (snowflake); dates are ISO; quests use soft delete (`dateDeleted`).
 
 ## Routes (`www-api/src/routes/quests.ts`)
 - `POST   /quests/:channelId`                          create

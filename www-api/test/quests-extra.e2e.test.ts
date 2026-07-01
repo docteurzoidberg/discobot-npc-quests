@@ -51,9 +51,9 @@ describe('Quests API — update / players / tags / reset', () => {
       id: 'seed-id',
       title: 'Seed',
       description: 'Seed quest',
-      createdBy: 111,
+      createdBy: '111',
       dateCreated: new Date().toISOString(),
-      players: [{ id: 111 }],
+      players: [{ id: '111' }],
       icon: 'http://example.com/icon.png',
     } as any);
     questId = created.id;
@@ -70,20 +70,20 @@ describe('Quests API — update / players / tags / reset', () => {
     expect(updated.title).toBe('Updated Title');
     expect(updated.daily).toBe(true);
     // unchanged fields are preserved
-    expect(updated.createdBy).toBe(111);
-    expect(updated.players.some((p) => p.id === 111)).toBe(true);
+    expect(updated.createdBy).toBe('111');
+    expect(updated.players.some((p) => p.id === '111')).toBe(true);
   });
 
   test('PUT /quests/:channelId/:questId/addplayer + DELETE removeplayer', async () => {
-    const withPlayer = await client.addPlayer(channelId, questId, 222);
-    expect(withPlayer.players.some((p) => p.id === 222)).toBe(true);
+    const withPlayer = await client.addPlayer(channelId, questId, '222');
+    expect(withPlayer.players.some((p) => p.id === '222')).toBe(true);
 
-    const without = await client.removePlayer(channelId, questId, 222);
-    expect(without.players.some((p) => p.id === 222)).toBe(false);
+    const without = await client.removePlayer(channelId, questId, '222');
+    expect(without.players.some((p) => p.id === '222')).toBe(false);
   });
 
   test('addplayer returns 404 for a missing quest', async () => {
-    await expect(client.addPlayer(channelId, 'ZZNOPE', 999)).rejects.toThrow('Failed to add player to quest: 404');
+    await expect(client.addPlayer(channelId, 'ZZNOPE', '999')).rejects.toThrow('Failed to add player to quest: 404');
   });
 
   test('POST /quests/:channelId/:questId/tag + DELETE tag (tags are lowercased)', async () => {

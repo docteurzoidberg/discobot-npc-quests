@@ -16,5 +16,5 @@
 - `/quest get` — channelId, questId
 
 ## Notes
-- userId is a number everywhere.
+- userId is a string (Discord snowflake) everywhere; never cast to number.
 - Dates must be ISO strings.

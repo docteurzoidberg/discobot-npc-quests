@@ -14,7 +14,7 @@ const getUsersHandler = async (req: RequestWithLogger, res: Response): Promise<v
 const getUserSettingsHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const userId = req.params.userId;
   req.logger?.info('getUserSettings', userId);
-  const userSettings = await getUserSettings(Number(userId));
+  const userSettings = await getUserSettings(userId);
   res.json(userSettings);
 };
 
@@ -22,7 +22,7 @@ const setUserSettingsHandler = async (req: RequestWithLogger, res: Response): Pr
   const { userId } = req.params;
   const settings = req.body as UserSettings;
   req.logger?.info('updateUserSettings', { userId, settings });
-  const savedSettings = await setUserSettings(Number(userId), settings);
+  const savedSettings = await setUserSettings(userId, settings);
   res.json(savedSettings);
 };
 
@@ -33,7 +33,7 @@ router.put('/:userId/settings', setUserSettingsHandler);
 router.get('/:userId/settings/:key', async (req: RequestWithLogger, res: Response) => {
   const { userId, key } = req.params;
   req.logger?.info('getUserSetting', { userId, key });
-  const value = await getUserSetting(Number(userId), key);
+  const value = await getUserSetting(userId, key);
   if (value === undefined) {
     const body: ErrorResponse = { error: 'Setting not found' };
     res.status(404).json(body);
@@ -47,7 +47,7 @@ router.put('/:userId/settings/:key', async (req: RequestWithLogger, res: Respons
   const { userId, key } = req.params;
   const { value } = req.body as { value: unknown };
   req.logger?.info('setUserSetting', { userId, key, value });
-  const saved = await setUserSetting(Number(userId), key, value);
+  const saved = await setUserSetting(userId, key, value);
   const body: UserSettingEntry = { key, value: saved };
   res.json(body);
 });
@@ -55,7 +55,7 @@ router.put('/:userId/settings/:key', async (req: RequestWithLogger, res: Respons
 router.delete('/:userId/settings/:key', async (req: RequestWithLogger, res: Response) => {
   const { userId, key } = req.params;
   req.logger?.info('deleteUserSetting', { userId, key });
-  const result = await deleteUserSetting(Number(userId), key);
+  const result = await deleteUserSetting(userId, key);
   if (!result.deleted) {
     const body: ErrorResponse = { error: 'Setting not found' };
     res.status(404).json(body);

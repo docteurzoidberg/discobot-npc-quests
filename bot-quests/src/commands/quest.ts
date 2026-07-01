@@ -9,21 +9,21 @@ const API_URL = process.env.API_URL || '';
 const apiClient = new NpcQuestsApiClient({ baseUrl: API_URL });
 
 const api = {
-  getUserSettings: (userId: number) => apiClient.getUserSettings(userId),
-  setUserSettings: (userId: number, settings: UserSettings) => apiClient.setUserSettings(userId, settings),
+  getUserSettings: (userId: string) => apiClient.getUserSettings(userId),
+  setUserSettings: (userId: string, settings: UserSettings) => apiClient.setUserSettings(userId, settings),
   getChannelsWithQuests: () => apiClient.listChannelsWithQuests(),
   getChannelQuests: (channelId: string) => apiClient.listQuests(channelId),
   getChannelQuestById: (channelId: string, questId: string) => apiClient.getQuest(channelId, questId),
   createChannelQuest: (channelId: string, quest: Omit<QuestObject, 'id'> | any) => apiClient.createQuest(channelId, quest),
   updateChannelQuest: (channelId: string, questId: string, quest: Partial<QuestObject>) => apiClient.updateQuest(channelId, questId, quest),
-  startChannelQuest: (channelId: string, questId: string, userId: number) => apiClient.startQuest(channelId, questId, userId),
-  stopChannelQuest: (channelId: string, questId: string, userId: number) => apiClient.stopQuest(channelId, questId, userId),
-  completeChannelQuest: (channelId: string, questId: string, userId: number) => apiClient.completeQuest(channelId, questId, userId),
+  startChannelQuest: (channelId: string, questId: string, userId: string) => apiClient.startQuest(channelId, questId, userId),
+  stopChannelQuest: (channelId: string, questId: string, userId: string) => apiClient.stopQuest(channelId, questId, userId),
+  completeChannelQuest: (channelId: string, questId: string, userId: string) => apiClient.completeQuest(channelId, questId, userId),
   uncompleteChannelQuest: (channelId: string, questId: string) => apiClient.uncompleteQuest(channelId, questId),
   undeleteChannelQuest: (channelId: string, questId: string) => apiClient.undeleteQuest(channelId, questId),
   deleteChannelQuest: (channelId: string, questId: string) => apiClient.deleteQuest(channelId, questId),
-  addPlayerToQuest: (channelId: string, questId: string, userId: number) => apiClient.addPlayer(channelId, questId, userId),
-  removePlayerFromQuest: (channelId: string, questId: string, userId: number) => apiClient.removePlayer(channelId, questId, userId),
+  addPlayerToQuest: (channelId: string, questId: string, userId: string) => apiClient.addPlayer(channelId, questId, userId),
+  removePlayerFromQuest: (channelId: string, questId: string, userId: string) => apiClient.removePlayer(channelId, questId, userId),
   addTagToQuest: (channelId: string, questId: string, tag: string) => apiClient.addTag(channelId, questId, tag),
   removeTagFromQuest: (channelId: string, questId: string, tag: string) => apiClient.removeTag(channelId, questId, tag),
 };
@@ -937,6 +937,10 @@ const _generateQuestEmbed = async (app: BotApplication, interaction: ChatInputCo
 
 async function commandAdd(app: BotApplication, interaction: ChatInputCommandInteraction) {
 
+  // Defer immédiatement : la génération DALL-E / l'appel API dépassent la
+  // fenêtre de 3s de Discord. On répond ensuite via editReply.
+  await interaction.deferReply({ ephemeral: true });
+
   const userName = getUsername(app, interaction.user.id);
 
   const userId = interaction.user.id;
@@ -950,8 +954,6 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
   const isPrivate = interaction.options.getBoolean('private') || false;
   const daily = interaction.options.getBoolean('daily') || false;
   const repeat = interaction.options.getBoolean('repeat') || false;
-
-  let deferred = false;
 
   //Autogen images with dall-e?
   if (app.opts?.appConfig?.USE_DALLE && (image === '' || icon === '')) {
@@ -974,10 +976,6 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
     }
 
     app.logger.debug(prompt);
-
-    //take long time so tell discord
-    deferred = true;
-    interaction.deferReply({ ephemeral: true });
 
     try {
       const dalleImage = await dalle.getDallEImage(prompt);
@@ -1007,8 +1005,8 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
   }
 
   //TODO: validation ?
-  const quest: Partial<QuestObject> & { players: { id: number }[] } = {
-    createdBy: Number(userId),
+  const quest: Partial<QuestObject> & { players: { id: string }[] } = {
+    createdBy: userId,
     title: title || '',
     description: description || '',
     image: image,
@@ -1017,7 +1015,7 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
     daily: daily,
     repeat: repeat,
     private: isPrivate,
-    players: [{ id: Number(userId) }],
+    players: [{ id: userId }],
   };
 
   try {
@@ -1030,20 +1028,16 @@ async function commandAdd(app: BotApplication, interaction: ChatInputCommandInte
     );
     const newQuest = await api.createChannelQuest(channelId, quest);
     app.logger.debug(newQuest);
-    if (!deferred) {
-      interaction.reply({
-        content: `Quête ${_formatQuestTitle(quest.title || '')} ajoutée ! (ID: ${newQuest.id})`,
-        ephemeral: true,
-      });
-    } else {
-      interaction.editReply({
-        content: `Quête ${_formatQuestTitle(quest.title || '')} ajoutée ! (ID: ${newQuest.id})`,
-      });
-    }
+    await interaction.editReply({
+      content: `Quête ${_formatQuestTitle(quest.title || '')} ajoutée ! (ID: ${newQuest.id})`,
+    });
   } catch (error: any) {
     app.logger.error('Erreur lors de la commande add');
     app.logger.debug(error.message);
     app.logger.debug(error.stack);
+    await interaction.editReply({
+      content: `Erreur lors de l'ajout de la quête.`,
+    });
   }
 }
 
@@ -1110,7 +1104,7 @@ async function commandUpdate(app: BotApplication, interaction: ChatInputCommandI
 
     const updatedQuest = await api.updateChannelQuest(channelId, id!, quest);
     app.logger.debug(updatedQuest);
-    interaction.reply({ content: `Quête [${id}] modifiée !`, ephemeral: true });
+    await interaction.reply({ content: `Quête [${id}] modifiée !`, ephemeral: true });
   } catch (error: any) {
     app.logger.error(`Erreur lors de la commande update`);
     app.logger.debug(error.message);
@@ -1223,7 +1217,7 @@ async function commandList(app: BotApplication, interaction: ChatInputCommandInt
         quests.map((quest) => `${_formatQuestListItem(quest)}\n`).join('');
     }
     //response message
-    interaction.reply({
+    await interaction.reply({
       content: msg,
       ephemeral: ephemeral,
     });
@@ -1252,12 +1246,12 @@ async function commandStart(app: BotApplication, interaction: ChatInputCommandIn
     //const userSettings = await api.getUserSettings(interaction.user.id);
     const [quest, userSettings] = await Promise.all([
       api.getChannelQuestById(channelId, questId),
-      api.getUserSettings(Number(interaction.user.id)),
+      api.getUserSettings(interaction.user.id),
     ]);
 
     //inconnu
     if (quest === undefined) {
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] introuvable !`,
         ephemeral: true,
       });
@@ -1266,7 +1260,7 @@ async function commandStart(app: BotApplication, interaction: ChatInputCommandIn
 
     //déjà completee
     if (quest.dateCompleted) {
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] déjà complétée !`,
         ephemeral: true,
       });
@@ -1274,13 +1268,13 @@ async function commandStart(app: BotApplication, interaction: ChatInputCommandIn
     }
 
 
-    const startedQuest = await api.startChannelQuest(channelId, questId, Number(userId));
+    const startedQuest = await api.startChannelQuest(channelId, questId, userId);
     app.logger.debug(startedQuest);
 
     const isPrivate = quest.private || userSettings?.ANNOUNCE_COMPLETE === false;
     if (isPrivate) {
       //private -> reponse en privé
-      interaction.reply({
+      await interaction.reply({
         content: `Quête ${_formatQuestId(quest.id)} ${_formatQuestTitle(
           startedQuest.title
         )} démarée !`,
@@ -1288,7 +1282,7 @@ async function commandStart(app: BotApplication, interaction: ChatInputCommandIn
       });
     } else {
       //public -> reponse dans le channel ou a été lancé la commande
-      interaction.reply({
+      await interaction.reply({
         content: `${interaction.member} a démarré la quête:`,
         embeds: [
           await _generateQuestEmbedShort(app, interaction, startedQuest),
@@ -1321,12 +1315,12 @@ async function commandStop(app: BotApplication, interaction: ChatInputCommandInt
     //const userSettings = await api.getUserSettings(interaction.user.id);
     const [quest, userSettings] = await Promise.all([
       api.getChannelQuestById(channelId, questId),
-      api.getUserSettings(Number(interaction.user.id)),
+      api.getUserSettings(interaction.user.id),
     ]);
 
     //inconnu
     if (quest === undefined) {
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] introuvable !`,
         ephemeral: true,
       });
@@ -1335,7 +1329,7 @@ async function commandStop(app: BotApplication, interaction: ChatInputCommandInt
 
     //déjà completee
     if (quest.dateCompleted) {
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] déjà complétée !`,
         ephemeral: true,
       });
@@ -1344,20 +1338,20 @@ async function commandStop(app: BotApplication, interaction: ChatInputCommandInt
 
     //pas demarrée
     if (!quest.dateStarted) {
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] non démarrée !`,
         ephemeral: true,
       });
       return;
     }
 
-    const stoppedQuest = await api.stopChannelQuest(channelId, questId, Number(userId));
+    const stoppedQuest = await api.stopChannelQuest(channelId, questId, userId);
     app.logger.debug(stoppedQuest);
 
     const isPrivate = quest.private || userSettings?.ANNOUNCE_STOP === false;
     if (isPrivate) {
       //private -> reponse en privé
-      interaction.reply({
+      await interaction.reply({
         content: `Quête ${_formatQuestId(quest.id)} ${_formatQuestTitle(
           stoppedQuest.title
         )} arrêtée !`,
@@ -1365,7 +1359,7 @@ async function commandStop(app: BotApplication, interaction: ChatInputCommandInt
       });
     } else {
       //public -> reponse dans le channel ou a été lancé la commande
-      interaction.reply({
+      await interaction.reply({
         content: `${interaction.member} a arrêté la quête:`,
         embeds: [
           await _generateQuestEmbedShort(app, interaction, stoppedQuest),
@@ -1398,12 +1392,12 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
     //const userSettings = await api.getUserSettings(interaction.user.id);
     const [quest, userSettings] = await Promise.all([
       api.getChannelQuestById(channelId, questId),
-      api.getUserSettings(Number(interaction.user.id)),
+      api.getUserSettings(interaction.user.id),
     ]);
 
     //inconnu
     if (quest === undefined) {
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] introuvable !`,
         ephemeral: true,
       });
@@ -1413,14 +1407,14 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
     //deja completée et pas répétable
     if (quest.dateCompleted && !quest.repeat) {
       const canCompleteMsg = quest.daily ? "(aujourd'hui)" : '';
-      interaction.reply({
+      await interaction.reply({
         content: `Quête [${questId}] déjà terminée ${canCompleteMsg}!`,
         ephemeral: true,
       });
       return;
     }
 
-    const completedQuest = await api.completeChannelQuest(channelId, questId, Number(userId));
+    const completedQuest = await api.completeChannelQuest(channelId, questId, userId);
     app.logger.debug(completedQuest);
 
     //private or no annouce = reply to user. else to channel
@@ -1428,7 +1422,7 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
     const isPrivate = quest.private || userSettings?.ANNOUNCE_COMPLETE === false;
     if (isPrivate) {
       //private -> reponse en privé
-      interaction.reply({
+      await interaction.reply({
         content: `Quête ${_formatQuestId(quest.id)} ${_formatQuestTitle(
           completedQuest.title
         )} terminée !`,
@@ -1436,7 +1430,7 @@ async function commandComplete(app: BotApplication, interaction: ChatInputComman
       });
     } else {
       //public -> reponse dans le channel ou a été lancé la commande
-      interaction.reply({
+      await interaction.reply({
         content: `${interaction.member} a terminé une quête !`,
         embeds: [
           await _generateQuestEmbedShort(app, interaction, completedQuest),
@@ -1463,7 +1457,7 @@ async function commandDelete(app: BotApplication, interaction: ChatInputCommandI
     );
     const deletedQuest = await api.deleteChannelQuest(channelId, id);
     app.logger.debug(deletedQuest);
-    interaction.reply({
+    await interaction.reply({
       content: `Quête ${_formatQuestId(id)} ${_formatQuestTitle(
         deletedQuest.title
       )} supprimée !`,
@@ -1489,7 +1483,7 @@ async function commandUncomplete(app: BotApplication, interaction: ChatInputComm
     );
     const uncompletedQuest = await api.uncompleteChannelQuest(channelId, id);
     app.logger.debug(uncompletedQuest);
-    interaction.reply({
+    await interaction.reply({
       content: `Quête ${_formatQuestId(id)} ${_formatQuestTitle(
         uncompletedQuest.title
       )} invalidée !`,
@@ -1515,7 +1509,7 @@ async function commandUndelete(app: BotApplication, interaction: ChatInputComman
     );
     const undeletedQuest = await api.undeleteChannelQuest(channelId, id!);
     app.logger.debug(undeletedQuest);
-    interaction.reply({
+    await interaction.reply({
       content: `Quête ${_formatQuestId(id!)} ${_formatQuestTitle(
         undeletedQuest.title
       )} restaurée !`,
@@ -1681,10 +1675,10 @@ async function autocompleteGetAllChannelsWithQuests(
 async function commandSettingsAnnounceCreate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_CREATE = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_CREATE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1701,10 +1695,10 @@ async function commandSettingsAnnounceCreate(app: BotApplication, interaction: C
 async function commandSettingsAnnounceUpdate(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_UPDATE = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_UPDATE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1724,10 +1718,10 @@ async function commandSettingsAnnounceComplete(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_COMPLETE = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_COMPLETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1747,10 +1741,10 @@ async function commandSettingsAnnounceStart(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_START = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_START mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1770,10 +1764,10 @@ async function commandSettingsAnnounceStop(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_STOP = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_STOP mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1794,10 +1788,10 @@ async function commandSettingsAnnounceUncomplete(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_UNCOMPLETE = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_UNCOMPLETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1814,10 +1808,10 @@ async function commandSettingsAnnounceUncomplete(
 async function commandSettingsAnnounceDelete(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_DELETE = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_DELETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1837,10 +1831,10 @@ async function commandSettingsAnnounceUndelete(
 ) {
   const value = interaction.options.getBoolean('value');
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.ANNOUNCE_UNDELETE = value ?? false;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre ANNOUNCE_UNDELETE mis à jour sur ${(value ?? false)
         .toString()
         .toLocaleUpperCase()}!`,
@@ -1857,10 +1851,10 @@ async function commandSettingsAnnounceUndelete(
 async function commandSettingsPublicName(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getString('value') || '';
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.PUBLIC_NAME = value;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre PUBLIC_NAME mis à jour sur ${value}!`,
       ephemeral: true,
     });
@@ -1875,10 +1869,10 @@ async function commandSettingsPublicName(app: BotApplication, interaction: ChatI
 async function commandSettingsPublicAvatar(app: BotApplication, interaction: ChatInputCommandInteraction) {
   const value = interaction.options.getString('value') || '';
   try {
-    const settings: UserSettings = (await api.getUserSettings(Number(interaction.user.id))) ?? {};
+    const settings: UserSettings = (await api.getUserSettings(interaction.user.id)) ?? {};
     settings.PUBLIC_AVATAR = value;
-    await api.setUserSettings(Number(interaction.user.id), settings as Record<string, unknown>);
-    interaction.reply({
+    await api.setUserSettings(interaction.user.id, settings as Record<string, unknown>);
+    await interaction.reply({
       content: `Paramètre PUBLIC_AVATAR mis à jour sur ${value}!`,
       ephemeral: true,
     });
@@ -1896,9 +1890,9 @@ async function commandSettingsList(app: BotApplication, interaction: ChatInputCo
     app.logger.info(
       `Liste des paramètres de ${helpers.formatUsername(userName)}`
     );
-    const settings = await api.getUserSettings(Number(interaction.user.id));
+    const settings = await api.getUserSettings(interaction.user.id);
     //TODO: format settings
-    interaction.reply({
+    await interaction.reply({
       content: `Paramètres de ${helpers.formatUsername(
         userName
       )} : ${_formatSettings(settings || {})}`,
@@ -1923,10 +1917,10 @@ async function commandPlayerAdd(app: BotApplication, interaction: ChatInputComma
         player.username
       )} à la quête ${questId} par ${helpers.formatUsername(userName)}`
     );
-    const quest = await api.addPlayerToQuest(channelId, questId, Number(player.id));
+    const quest = await api.addPlayerToQuest(channelId, questId, player.id);
     app.logger.debug(quest);
 
-    interaction.reply({
+    await interaction.reply({
       content: `Joueur ${helpers.formatUsername(player.username)} ajouté à la quête ${questId}!`,
       ephemeral: true,
     });
@@ -1952,9 +1946,9 @@ async function commandPlayerRemove(app: BotApplication, interaction: ChatInputCo
     const quest = await api.removePlayerFromQuest(
       channelId,
       questId,
-      Number(player.id)
+      player.id
     );
-    interaction.reply({
+    await interaction.reply({
       content: `Joueur ${helpers.formatUsername(player.username)} retiré de la quête ${questId}!`,
       ephemeral: true,
     });
@@ -1978,7 +1972,7 @@ const commandTagAdd = async (app: BotApplication, interaction: ChatInputCommandI
       )}`
     );
     const quest = await api.addTagToQuest(channelId, questId, tag);
-    interaction.reply({
+    await interaction.reply({
       content: `Tag ${tag} ajouté à la quête ${questId}!`,
       ephemeral: true,
     });
@@ -2003,7 +1997,7 @@ const commandTagRemove = async (app: BotApplication, interaction: ChatInputComma
     );
     const quest = await api.removeTagFromQuest(channelId, questId, tag);
     app.logger.debug(quest);
-    interaction.reply({
+    await interaction.reply({
       content: `Tag ${tag} retiré de la quête ${questId}!`,
       ephemeral: true,
     });
@@ -2028,7 +2022,7 @@ const commandTagList = async (app: BotApplication, interaction: ChatInputCommand
     const quest = await api.getChannelQuestById(channelId, questId);
     const tags = quest?.tags ?? [];
     app.logger.debug(tags);
-    interaction.reply({
+    await interaction.reply({
       content: `Tags de la quête ${questId} : ${tags.join(', ')}`,
       ephemeral: true,
     });
@@ -2078,7 +2072,7 @@ module.exports = {
           case 'undelete':
             return await commandUndelete(app, interaction);
           default:
-            interaction.reply({
+            await interaction.reply({
               content: `Désolé mais, la commande ${subcommand} n'existe pas ou n'est pas encore implementée :(`,
               ephemeral: true,
             });
@@ -2091,7 +2085,7 @@ module.exports = {
           case 'remove':
             return await commandPlayerRemove(app, interaction);
           default:
-            interaction.reply({
+            await interaction.reply({
               content: `Désolé mais, la commande ${commandgroup} ${subcommand} n'existe pas ou n'est pas encore implementée :(`,
               ephemeral: true,
             });
@@ -2106,7 +2100,7 @@ module.exports = {
           case 'list':
             return await commandTagList(app, interaction);
           default:
-            interaction.reply({
+            await interaction.reply({
               content: `Désolé mais, la commande ${commandgroup} ${subcommand} n'existe pas ou n'est pas encore implementée :(`,
               ephemeral: true,
             });
@@ -2137,14 +2131,14 @@ module.exports = {
           case 'public_avatar':
             return await commandSettingsPublicAvatar(app, interaction);
           default:
-            interaction.reply({
+            await interaction.reply({
               content: `Désolé mais, la commande ${commandgroup} ${subcommand} n'existe pas ou n'est pas encore implementée :(`,
               ephemeral: true,
             });
         }
         return;
       default:
-        interaction.reply({
+        await interaction.reply({
           content: `Désolé mais, le groupe de commande ${commandgroup} n'existe pas ou n'est pas encore implementée :(`,
           ephemeral: true,
         });

@@ -60,9 +60,9 @@ describe('Channels API', () => {
       id: 'channel-quest-id',
       title: 'Channel quest',
       description: 'Desc',
-      createdBy: 1,
+      createdBy: '1',
       dateCreated: new Date().toISOString(),
-      players: [{ id: 1 }],
+      players: [{ id: '1' }],
       icon: 'http://example.com/icon.png',
     } as any);
 

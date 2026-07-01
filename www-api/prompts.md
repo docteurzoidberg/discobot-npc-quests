@@ -3,7 +3,7 @@
 This document reflects the current www-api routes and expected payloads. Types refer to the shared package `npc-quests-shared-types` (folder `shared-types/`), notably `QuestObject`.
 
 General
-- userId is a number (Discord user id cast to number where applicable)
+- userId is a string (Discord snowflake); never cast to number (exceeds Number.MAX_SAFE_INTEGER)
 - Dates in JSON are ISO strings
 - Quests use soft delete via `dateDeleted` and can be undeleted
 - Error responses use the shared `ErrorResponse` shape: `{ "error": string }` (JSON)

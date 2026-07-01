@@ -69,7 +69,7 @@ Package `npc-quests-shared-types` (`link:../shared-types`, devDep) ; tests Jest 
 8. Mettre à jour `Dockerfile.prod` : `prisma generate` + `prisma migrate deploy` au démarrage
 
 ## Conventions
-- Tous les `userId` sont des `number`
+- Tous les `userId` sont des `string` (snowflakes Discord bruts)
 - Toutes les dates sont des ISO strings
 - Soft delete via `dateDeleted` (undelete supporté)
 - Les IDs de quêtes sont générés alphabétiquement (ex: `AA`, `AB`, ...) — logique dans `_generateID()`

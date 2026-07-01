@@ -30,14 +30,14 @@ tous les sous-projets. Pas de code runtime — uniquement des types.
 
 ### Quêtes
 ```typescript
-interface QuestPlayer { id: number }        // = UserId
+interface QuestPlayer { id: string }        // = UserId (snowflake)
 interface QuestObject {
   id: string;                 // QuestId, généré alphabétiquement (AA, AB, ...)
   title: string; description: string; icon: string;
   dateCreated?: string; dateUpdated?: string;     // ISO strings
   dateStarted?: string | null; dateCompleted?: string | null;
   dateDeleted?: string | null;                    // soft delete
-  createdBy?: number | null; startedBy?: number | null; completedBy?: number | null;
+  createdBy?: string | null; startedBy?: string | null; completedBy?: string | null;
   players: QuestPlayer[];
   private?: boolean; daily?: boolean; repeat?: boolean;
   tags?: string[]; give?: string; image?: string;
@@ -51,11 +51,11 @@ interface QuestObject {
 ### Utilisateurs
 ```typescript
 interface UserSettings { [key: string]: unknown }
-interface User { id: number; settings: UserSettings }   // id = UserId
+interface User { id: string; settings: UserSettings }   // id = UserId (snowflake)
 ```
 
 ### Identifiants (`ids.ts`) — alias sémantiques
-- `Snowflake` / `ChannelId` (string), `UserId` (number), `QuestId` (string)
+- `Snowflake` / `ChannelId` / `UserId` (string), `QuestId` (string)
 
 ### Réponses API (`api.ts`)
 - `ErrorResponse` — `{ error: string }`
@@ -68,6 +68,6 @@ import { QuestObject, User, UserSettings, ChannelId } from 'npc-quests-shared-ty
 ```
 
 ## Règles
-- `userId` est toujours un `number`
+- `userId` est toujours une `string` (snowflake Discord brut)
 - Toutes les dates sont des ISO strings
 - Soft delete via `dateDeleted` (null = actif, string ISO = supprimé)

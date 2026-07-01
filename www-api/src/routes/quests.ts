@@ -35,14 +35,14 @@ const addChannelQuestHandler = async (req: RequestWithLogger, res: Response): Pr
 
   // Field validation lives in the lib (_checkQuestObject), which throws
   // ValidationError -> 400 via the central errorHandler. Here we only normalize
-  // numeric ids and default the creation date; an array guard on players avoids
-  // a TypeError before the lib gets a chance to reject a malformed body.
+  // user ids to strings (Discord snowflakes) and default the creation date; an
+  // array guard on players avoids a TypeError before the lib rejects a bad body.
   const questObject = {
     ...body,
-    createdBy: body.createdBy != null ? Number(body.createdBy) : body.createdBy,
+    createdBy: body.createdBy != null ? String(body.createdBy) : body.createdBy,
     dateCreated: body.dateCreated ? new Date(body.dateCreated).toISOString() : new Date().toISOString(),
     players: Array.isArray(body.players)
-      ? body.players.map((player) => ({ id: Number(player.id) }))
+      ? body.players.map((player) => ({ id: String(player.id) }))
       : body.players,
   } as QuestObject;
 
@@ -64,21 +64,21 @@ const getChannelQuestsHandler = async (req: RequestWithLogger, res: Response): P
 const startChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
   req.logger?.info('startChannelQuest', { channelId, questId, userId });
-  const quest = await startChannelQuest(channelId, questId, Number(userId));
+  const quest = await startChannelQuest(channelId, questId, userId);
   res.json(quest);
 };
 
 const stopChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
   req.logger?.info('stopChannelQuest', { channelId, questId, userId });
-  const quest = await stopChannelQuest(channelId, questId, Number(userId));
+  const quest = await stopChannelQuest(channelId, questId, userId);
   res.json(quest);
 };
 
 const completeChannelQuestHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
   req.logger?.info('completeChannelQuest', { channelId, questId, userId });
-  const quest = await completeChannelQuest(channelId, questId, Number(userId));
+  const quest = await completeChannelQuest(channelId, questId, userId);
   res.json(quest);
 };
 
@@ -94,14 +94,14 @@ const updateChannelQuestHandler = async (req: RequestWithLogger, res: Response):
 const addPlayerHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
   req.logger?.info('addPlayerToQuest', { channelId, questId, userId });
-  const quest = await addPlayerToQuest(channelId, questId, Number(userId));
+  const quest = await addPlayerToQuest(channelId, questId, userId);
   res.json(quest);
 };
 
 const removePlayerHandler = async (req: RequestWithLogger, res: Response): Promise<void> => {
   const { channelId, questId, userId } = req.params;
   req.logger?.info('removePlayerFromQuest', { channelId, questId, userId });
-  const quest = await removePlayerFromQuest(channelId, questId, Number(userId));
+  const quest = await removePlayerFromQuest(channelId, questId, userId);
   res.json(quest);
 };
 

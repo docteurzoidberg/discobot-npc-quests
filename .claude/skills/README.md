@@ -114,7 +114,7 @@ napi DELETE /users/42/settings/theme
 ## Bon à savoir (pièges réels, vérifiés)
 
 - `channelId` doit être **numérique** ; `questId` ≥ 2 caractères alphanumériques
-  (insensible à la casse) ; `userId` est toujours un **number** et doit faire **≥ 2 caractères**
+  (insensible à la casse) ; `userId` est toujours une **string** (snowflake) et doit faire **≥ 2 caractères**
   (un userId à 1 chiffre fait échouer start/stop/complete en 500).
 - `POST /quests/:channelId` : le champ `id` est **ignoré** (l'API génère `AA`, `AB`…)
   mais doit quand même être présent, sinon **500**. `createdBy`, `icon`, `players` requis.

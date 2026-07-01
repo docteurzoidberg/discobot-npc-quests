@@ -19,7 +19,7 @@ Librairie externe liée localement :
 
 ## Règles absolues
 - Le bot n'accède JAMAIS aux données directement — tout passe par www-api via HTTP
-- `userId` est toujours un `number` (Discord snowflake casté)
+- `userId` est toujours une `string` (snowflake Discord brut, jamais casté en number : un snowflake dépasse Number.MAX_SAFE_INTEGER)
 - Toutes les dates sont des ISO strings
 - Les quêtes supportent la suppression douce via `dateDeleted` (undelete possible)
 - Les types partagés viennent du package `npc-quests-shared-types` (dossier `shared-types/`, `link:`) — importés par leur nom : `from 'npc-quests-shared-types'`

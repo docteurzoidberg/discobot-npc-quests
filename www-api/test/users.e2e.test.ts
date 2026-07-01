@@ -24,7 +24,7 @@ beforeAll((done) => {
   fs.mkdirSync(usersDir);
 
   // Seed with an existing user file that contains a dictionary of key-value pairs in settings
-  const seedUserId = 169141120339673088;
+  const seedUserId = '169141120339673088';
   const seedSettings = {
     PUBLIC_NAME: 'DrZoid',
     PUBLIC_AVATAR: '',
@@ -62,7 +62,7 @@ afterAll((done) => {
 });
 
 describe('Users API (seeded with existing settings file)', () => {
-  const userId = 169141120339673088;
+  const userId = '169141120339673088';
 
   test('GET /users returns the seeded user merged from individual file', async () => {
     const list = await client.listUsers();

@@ -52,9 +52,9 @@ describe('Quests API', () => {
       id: 'test-quest-id',
       title: 'Test Quest',
       description: 'Desc',
-      createdBy: 111,
+      createdBy: '111',
       dateCreated: new Date().toISOString(),
-      players: [{ id: 111 }],
+      players: [{ id: '111' }],
       private: false,
       icon: 'http://example.com/icon.png',
     } as any);
@@ -65,28 +65,30 @@ describe('Quests API', () => {
     expect(created).toHaveProperty('description');
     expect(created.description).toBe('Desc');
     expect(created).toHaveProperty('createdBy');
-    expect(created.createdBy).toBe(111);
+    expect(created.createdBy).toBe('111');
     expect(created).toHaveProperty('dateCreated');
     expect(new Date(created.dateCreated!).toString()).not.toBe('Invalid Date');
     expect(created).toHaveProperty('players');
     expect(Array.isArray(created.players)).toBe(true);
     expect(created.players[0]).toHaveProperty('id');
-    expect(created.players[0].id).toBe(111);
+    expect(created.players[0].id).toBe('111');
     expect(created).toHaveProperty('icon');
     expect(created.icon).toBe('http://example.com/icon.png');
   });
 
-  test('POST /quests/:channelId returns 400 (not a hang/crash) for a missing id', async () => {
-    await expect(
-      client.createQuest(channelId, {
-        title: 'No id',
-        description: 'x',
-        createdBy: 1,
-        dateCreated: new Date().toISOString(),
-        players: [{ id: 1 }],
-        icon: 'http://example.com/icon.png',
-      } as any)
-    ).rejects.toThrow('Failed to create quest: 400');
+  test('POST /quests/:channelId generates the id server-side when none is provided', async () => {
+    const created = await client.createQuest(channelId, {
+      title: 'No id',
+      description: 'x',
+      createdBy: '1',
+      dateCreated: new Date().toISOString(),
+      players: [{ id: '1' }],
+      icon: 'http://example.com/icon.png',
+    } as any);
+    expect(created).toHaveProperty('id');
+    expect(typeof created.id).toBe('string');
+    expect(created.id.length).toBeGreaterThan(0);
+    expect(created.title).toBe('No id');
   });
 
   test('POST /quests/:channelId returns 400 for missing players', async () => {
@@ -95,7 +97,7 @@ describe('Quests API', () => {
         id: 'no-players-id',
         title: 'No players',
         description: 'x',
-        createdBy: 1,
+        createdBy: '1',
         dateCreated: new Date().toISOString(),
         icon: 'http://example.com/icon.png',
       } as any)
@@ -113,16 +115,16 @@ describe('Quests API', () => {
       id: 'fetch-me-id',
       title: 'Fetch Me',
       description: 'By id',
-      createdBy: 222,
+      createdBy: '222',
       dateCreated: new Date().toISOString(),
-      players: [{ id: 222 }],
+      players: [{ id: '222' }],
       icon: 'http://example.com/icon.png',
     } as any);
 
     const fetched = await client.getQuest(channelId, created.id);
     expect(fetched.id).toBe(created.id);
     expect(fetched.title).toBe('Fetch Me');
-    expect(fetched.createdBy).toBe(222);
+    expect(fetched.createdBy).toBe('222');
   });
 
   test('GET /quests/:channelId/:questId throws when the quest does not exist', async () => {
@@ -142,23 +144,23 @@ describe('Quests API', () => {
       id: 'lifecycle-quest-id',
       title: 'Lifecycle',
       description: 'Flow',
-      createdBy: 111,
+      createdBy: '111',
       dateCreated: new Date().toISOString(),
-      players: [{ id: 111 }],
+      players: [{ id: '111' }],
       icon: 'http://example.com/icon.png',
     } as any);
     const questId = created.id;
 
-    const started = await client.startQuest(channelId, questId, 111);
-    expect(started.startedBy).toBe(111);
+    const started = await client.startQuest(channelId, questId, '111');
+    expect(started.startedBy).toBe('111');
     expect(started).toHaveProperty('dateStarted');
 
-    const stopped = await client.stopQuest(channelId, questId, 111);
+    const stopped = await client.stopQuest(channelId, questId, '111');
     expect(stopped.startedBy).toBeNull();
     expect(stopped.dateStarted).toBeNull();
 
-    const completed = await client.completeQuest(channelId, questId, 111);
-    expect(completed.completedBy).toBe(111);
+    const completed = await client.completeQuest(channelId, questId, '111');
+    expect(completed.completedBy).toBe('111');
     expect(completed).toHaveProperty('dateCompleted');
 
     const uncompleted = await client.uncompleteQuest(channelId, questId);

@@ -54,9 +54,12 @@ const _checkUserId = (userId: string): void => {
 };
 
 // Validate quest object using flat createdBy/dateCreated
-const _checkQuestObject = (questObject: any): void => {
+const _checkQuestObject = (questObject: any, options: { requireId?: boolean } = {}): void => {
+  const { requireId = true } = options;
   if (!questObject) throw new ValidationError("No questObject provided");
-  if (!questObject.id) throw new ValidationError("No questObject.id provided");
+  // À la création l'id est généré côté serveur (_getNextUnusedGlobalQuestId),
+  // donc on ne l'exige pas ; à l'update la quête cible existe déjà et doit en avoir un.
+  if (requireId && !questObject.id) throw new ValidationError("No questObject.id provided");
   if (!questObject.title) throw new ValidationError("No questObject.title provided");
   if (!questObject.description)
     throw new ValidationError("No questObject.description provided");
@@ -168,7 +171,7 @@ async function _saveChannelDatabase(channelId: string, db: ChannelQuestsDb): Pro
   }
 }
 
-async function addPlayerToQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+async function addPlayerToQuest(channelId: string, questId: string, userId: string): Promise<QuestObject> {
   _checkChannelId(channelId);
   _checkQuestId(questId);
   _checkUserId(userId.toString());
@@ -183,7 +186,7 @@ async function addPlayerToQuest(channelId: string, questId: string, userId: numb
   return quest;
 }
 
-async function removePlayerFromQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+async function removePlayerFromQuest(channelId: string, questId: string, userId: string): Promise<QuestObject> {
   _checkChannelId(channelId);
   _checkQuestId(questId);
   _checkUserId(userId.toString());
@@ -206,7 +209,7 @@ async function getChannelQuestById(channelId: string, questId: string): Promise<
   return db.quests.find((a) => a.id.toLowerCase() === questId.toLowerCase());
 }
 
-async function getChannelPlayerQuests(channelId: string, userId: number): Promise<QuestObject[]> {
+async function getChannelPlayerQuests(channelId: string, userId: string): Promise<QuestObject[]> {
   _checkChannelId(channelId);
   _checkUserId(userId.toString());
   const db = await _loadChannelDatabase(channelId);
@@ -230,7 +233,7 @@ async function getChannelPublicQuests(channelId: string): Promise<QuestObject[]>
 
 async function addChannelQuest(channelId: string, questObject: QuestObject): Promise<QuestObject> {
   _checkChannelId(channelId);
-  _checkQuestObject(questObject);
+  _checkQuestObject(questObject, { requireId: false });
 
   const newId = await _getNextUnusedGlobalQuestId();
   const nowIso = new Date().toISOString();
@@ -290,7 +293,7 @@ async function updateChannelQuest(channelId: string, questId: string, questObjec
   return updatedQuest;
 }
 
-async function startChannelQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+async function startChannelQuest(channelId: string, questId: string, userId: string): Promise<QuestObject> {
   _checkChannelId(channelId);
   _checkQuestId(questId);
   _checkUserId(userId.toString());
@@ -308,7 +311,7 @@ async function startChannelQuest(channelId: string, questId: string, userId: num
   return quest;
 }
 
-async function stopChannelQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+async function stopChannelQuest(channelId: string, questId: string, userId: string): Promise<QuestObject> {
   _checkChannelId(channelId);
   _checkQuestId(questId);
   _checkUserId(userId.toString());
@@ -327,7 +330,7 @@ async function stopChannelQuest(channelId: string, questId: string, userId: numb
   return quest;
 }
 
-async function completeChannelQuest(channelId: string, questId: string, userId: number): Promise<QuestObject> {
+async function completeChannelQuest(channelId: string, questId: string, userId: string): Promise<QuestObject> {
   _checkChannelId(channelId);
   _checkQuestId(questId);
   _checkUserId(userId.toString());

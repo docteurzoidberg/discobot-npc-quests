@@ -16,7 +16,7 @@ npc-quests/
 
 ## Key rules
 - The bot NEVER accesses data directly — all reads/writes go through www-api via HTTP.
-- `userId` is always a number (Discord snowflake cast to number).
+- `userId` is always a string (Discord snowflake); never cast to number.
 - All dates are ISO strings.
 - Quests support soft delete via `dateDeleted` (undelete supported).
 - Shared types live in `shared-types/`, published as the `npc-quests-shared-types` package and imported by name (`from 'npc-quests-shared-types'`).

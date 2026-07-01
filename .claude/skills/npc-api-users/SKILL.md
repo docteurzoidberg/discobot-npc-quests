@@ -11,7 +11,7 @@ User & settings endpoints of the www-api. Use the shared helper:
 napi() { bash .claude/skills/npc-api/napi.sh "$@"; }   # add -t local|dev|prod as needed
 ```
 
-Conventions: `userId` is a number; settings is a free-form
+Conventions: `userId` is a string (snowflake); settings is a free-form
 `Record<string, unknown>`.
 
 ## Routes (`www-api/src/routes/users.ts`)

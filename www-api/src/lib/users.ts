@@ -27,10 +27,11 @@ async function migrateLegacyIfNeeded(): Promise<void> {
       for (const entry of parsed) {
         if (!entry || typeof entry !== 'object') continue;
         const { id, settings } = entry as { id?: unknown; settings?: unknown };
-        if (typeof id !== 'number') continue;
-        const userFile = path.join(usersDir(), `${id}.json`);
+        if (id == null) continue;
+        const uid = String(id);
+        const userFile = path.join(usersDir(), `${uid}.json`);
         if (!fs.existsSync(userFile)) {
-          const userObj: User = { id, settings: (settings && typeof settings === 'object') ? settings as UserSettings : {} };
+          const userObj: User = { id: uid, settings: (settings && typeof settings === 'object') ? settings as UserSettings : {} };
           await fs.promises.writeFile(userFile, JSON.stringify(userObj, null, 2));
         }
       }
@@ -42,15 +43,17 @@ async function migrateLegacyIfNeeded(): Promise<void> {
   }
 }
 
-async function readUserFile(userId: number): Promise<User | null> {
+async function readUserFile(userId: string): Promise<User | null> {
   await migrateLegacyIfNeeded();
   const userFile = path.join(usersDir(), `${userId}.json`);
   if (!fs.existsSync(userFile)) return null;
   try {
     const raw = await fs.promises.readFile(userFile, 'utf-8');
     const data = JSON.parse(raw);
-    if (data && typeof data === 'object' && typeof data.id === 'number') {
-      return { id: data.id, settings: data.settings && typeof data.settings === 'object' ? data.settings : {} };
+    if (data && typeof data === 'object') {
+      // Certains fichiers legacy n'ont pas de champ `id` interne : le nom de
+      // fichier (userId) fait foi. On retombe dessus pour ne pas perdre les settings.
+      return { id: data.id != null ? String(data.id) : userId, settings: data.settings && typeof data.settings === 'object' ? data.settings : {} };
     }
   } catch {
     return null;
@@ -64,13 +67,11 @@ async function writeUserFile(user: User): Promise<void> {
   await fs.promises.writeFile(userFile, JSON.stringify(user, null, 2));
 }
 
-export const getUserIds = async (): Promise<number[]> => {
+export const getUserIds = async (): Promise<string[]> => {
   await migrateLegacyIfNeeded();
   await ensureUsersDir();
   const files = (await fs.promises.readdir(usersDir())).filter(f => f.endsWith('.json'));
-  return files
-    .map(f => parseInt(f.replace('.json', ''), 10))
-    .filter(id => !Number.isNaN(id));
+  return files.map(f => f.replace('.json', ''));
 };
 
 export const getUsers = async (): Promise<User[]> => {
@@ -79,12 +80,12 @@ export const getUsers = async (): Promise<User[]> => {
   return users.filter((u): u is User => !!u);
 };
 
-export const getUserSettings = async (userId: number): Promise<UserSettings | null> => {
+export const getUserSettings = async (userId: string): Promise<UserSettings | null> => {
   const user = await readUserFile(userId);
   return user ? user.settings : null;
 };
 
-export const setUserSettings = async (userId: number, settings: UserSettings): Promise<UserSettings> => {
+export const setUserSettings = async (userId: string, settings: UserSettings): Promise<UserSettings> => {
   const user = (await readUserFile(userId)) || { id: userId, settings: {} };
   user.settings = settings;
   await writeUserFile(user);
@@ -92,20 +93,20 @@ export const setUserSettings = async (userId: number, settings: UserSettings): P
 };
 
 // Single key operations
-export const getUserSetting = async (userId: number, key: string): Promise<unknown> => {
+export const getUserSetting = async (userId: string, key: string): Promise<unknown> => {
   const settings = await getUserSettings(userId);
   if (!settings) return undefined;
   return settings[key];
 };
 
-export const setUserSetting = async (userId: number, key: string, value: unknown): Promise<unknown> => {
+export const setUserSetting = async (userId: string, key: string, value: unknown): Promise<unknown> => {
   const user = (await readUserFile(userId)) || { id: userId, settings: {} };
   user.settings[key] = value;
   await writeUserFile(user);
   return user.settings[key];
 };
 
-export const deleteUserSetting = async (userId: number, key: string): Promise<{ deleted: boolean; previousValue?: unknown }> => {
+export const deleteUserSetting = async (userId: string, key: string): Promise<{ deleted: boolean; previousValue?: unknown }> => {
   const user = await readUserFile(userId);
   if (!user) return { deleted: false };
   if (!(key in user.settings)) return { deleted: false };

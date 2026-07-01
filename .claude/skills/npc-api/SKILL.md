@@ -59,7 +59,7 @@ API_URL=http://localhost:5001 bash .claude/skills/npc-api/napi.sh GET /channels
 
 ## Conventions (apply everywhere)
 
-- `userId` is always a **number** (Discord snowflake cast to number).
+- `userId` is always a **string** (Discord snowflake); never cast to number.
 - `channelId` must be **numeric** (regex `^[0-9]+$`).
 - `questId` is a generated alphabetical id (`AA`, `AB`, …); in paths it must
   match `^[a-zA-Z0-9]{2,}$`. It is **case-insensitive** on lookup.

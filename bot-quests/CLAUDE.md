@@ -67,7 +67,7 @@ USE_DALLE=false
 
 ## Règles
 - Ne jamais accéder aux données directement — tout passe par `NpcQuestsApiClient`
-- `userId` est toujours un `number`
+- `userId` est toujours une `string` (snowflake Discord brut)
 - Importer les types depuis le package `npc-quests-shared-types`
 - Le `prebuild` reconstruit automatiquement `shared-types`, `api-client` et `drz-ts-botapplication`
 
