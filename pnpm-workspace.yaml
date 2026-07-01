@@ -1,0 +1,5 @@
+packages:
+  - 'www-api'
+  - 'bot-quests'
+  - 'api-client'
+  - 'shared-types'

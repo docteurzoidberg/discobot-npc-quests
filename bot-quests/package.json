@@ -6,7 +6,6 @@
   "scripts": {
     "clean": "pnpm clean:dist",
     "clean:dist": "rm -rf ./dist",
-    "prebuild": "cd ../shared-types && pnpm install && pnpm run build; cd ../api-client && pnpm install && pnpm run build; cd - >/dev/null",
     "build": "pnpm clean:dist && tsc -p tsconfig.json",
     "vendor:deps": "bash scripts/vendor-botapp.sh",
     "docker:build": "pnpm vendor:deps && cd .. && docker build -f bot-quests/Dockerfile.prod -t npc-quests-bot:test .",
@@ -30,7 +29,7 @@
     "form-data": "^4.0.0",
     "node-fetch": "^2.6.9",
     "node-schedule": "^2.1.1",
-    "npc-quests-api-client": "link:../api-client",
+    "npc-quests-api-client": "workspace:*",
     "openai": "^6.45.0",
     "signale": "^1.4.0",
     "uuid": "^9.0.0"
@@ -38,7 +37,7 @@
   "devDependencies": {
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.13.2",
-    "npc-quests-shared-types": "link:../shared-types",
+    "npc-quests-shared-types": "workspace:*",
     "prettier": "^2.8.7",
     "typescript": "^6.0.3"
   },
