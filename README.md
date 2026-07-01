@@ -35,33 +35,48 @@ See each package README for details:
 
 ## Docker (dev)
 
-This repo provides a development compose file: `docker-compose.dev.yml`.
+This repo provides a development compose file: `docker-compose.dev.yml`. It defines two
+services: `api` (Express, exposed on `5000`) and `bot` (Discord bot, reaches the API at
+`http://api:5000` — overridden automatically inside the compose network).
 
-1) Environment for the bot
-- Copy `bot-quests/.env.sample` to `bot-quests/.env` and fill in required values (Discord bot token, client ID, guild ID, version, etc.).
+1) Environment files
+- Bot: copy `bot-quests/.env.sample` to `bot-quests/.env.dev` and fill in the required
+  values (Discord bot token, client ID, guild ID, version, etc.). The `bot` service loads
+  `.env.dev` (not `.env`). No need to set `API_URL` — the compose file overrides it to
+  `http://api:5000`.
+- API: ensure `www-api/.env` exists with at least `DATA_PATH=./data`.
 
-2) Adjust volumes/ports if needed
-- Review `docker-compose.dev.yml` and update volumes (e.g., API `/data`) or ports to match your setup.
+2) Vendor the external bot library (required before building the bot image)
+- The bot depends on `drz-ts-botapplication`, which lives outside the build context.
+  Vendor its prebuilt `dist` first, otherwise the `bot` image build fails:
+  ```zsh
+  (cd bot-quests && pnpm vendor:deps)
+  ```
 
-3) Start services
-- Use the development compose file to build and start containers.
+3) Adjust volumes/ports if needed
+- Review `docker-compose.dev.yml`. API data is persisted to the host via
+  `./www-api/data:/workspace/www-api/data`; update volumes or ports to match your setup.
 
-4) Logs
-- Tail container logs using the same compose file.
+4) Start services and tail logs
+- Use the development compose file to build, start, and follow the containers.
 
 ### Sample commands (zsh)
 
 ```zsh
 # From repo root
 
+# One-time (and after updating drz-ts-botapplication): vendor its prebuilt dist
+(cd bot-quests && pnpm vendor:deps)
+
 # Build and start (dev compose)
 docker compose -f docker-compose.dev.yml up -d --build
 
-# View logs
+# View logs (all services, or a single one)
 docker compose -f docker-compose.dev.yml logs -f
+docker compose -f docker-compose.dev.yml logs -f bot
 
-# Restart API service only
-docker compose -f docker-compose.dev.yml restart www-api
+# Restart the API service only (service name is `api`)
+docker compose -f docker-compose.dev.yml restart api
 
 # Stop and remove containers
 docker compose -f docker-compose.dev.yml down
