@@ -87,7 +87,7 @@ Clé nécessaire pour l'API (`www-api/.env`) :
 
 ## Points d'attention
 - `www-api/src/lib/quests.ts` : un seul bloc d'export ES en bas du fichier (les ex-`module.exports` mixtes ont été nettoyés)
-- `tsconfig.json` : `rootDir` est `../` (monorepo) pour couvrir `shared-types/` hors du sous-projet
+- `tsconfig` : `rootDir` local (`.` en base, `./src` dans les `tsconfig.build.json`) → `dist/` plat (`dist/index.js`). L'ancien `rootDir: "../"` (qui produisait `dist/www-api/src/…`, `dist/api-client/src/…`) a été retiré : le workspace résout `shared-types` via son `.d.ts`, plus besoin de couvrir le monorepo
 - `ignoreDeprecations: "6.0"` présent partout — TypeScript 6, `baseUrl` déprécié mais fonctionnel
 - `package.json` racine — override pnpm `@types/express-serve-static-core@5.0.7` : la 5.1.x fait passer `ParamsDictionary` à `string | string[]` et casse les routes www-api. Ne pas retirer sans adapter le code (`req.params`).
 - Le champ `files: ["dist"]` (api-client, bot-quests) est requis par `pnpm deploy` : sans lui, deploy suit `.gitignore` et exclut le `dist/`.

@@ -208,8 +208,10 @@ mais il **isole** ce cas au lieu de le noyer dans une plomberie généralisée.
 
 ## 8. Bilan d'implémentation (branche `workspace`)
 
-Migration réalisée en 2 commits (le TS cleanup optionnel du §5 n'a **pas** été
-fait — reporté). Écarts par rapport au plan initial :
+Migration réalisée (workspace + Docker + doc). Le cleanup TS optionnel du §5
+(Commit 4) a **aussi** été fait : `rootDir` local (`.` / `./src`) au lieu de `../`
+→ `dist/` plat (`dist/index.js`) ; `start:prod` et `main`/`types` d'api-client
+mis à jour en conséquence. Écarts par rapport au plan initial :
 
 - **Dérive de lockfile confirmée (§6).** L'install workspace frais a résolu
   `@types/express-serve-static-core@5.1.1` (vs `5.0.7` avant), dont

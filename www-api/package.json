@@ -32,7 +32,7 @@
     "start": "ts-node src/index.ts",
     "dev": "pnpm start",
     "build": "tsc -p tsconfig.build.json",
-    "start:prod": "node dist/www-api/src/index.js",
+    "start:prod": "node dist/index.js",
     "docker:build": "cd .. && docker build -f www-api/Dockerfile.prod -t npc-quests-api:test .",
     "docker:release": "cd .. && docker build -f www-api/Dockerfile.prod -t registry.gitlab.com/drz-docker-images/discobots/npc-quests-api:latest .",
     "test": "pnpm exec jest"
